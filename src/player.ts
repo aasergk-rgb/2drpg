@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { AIR_SWING, CART, COMBO, ECHO, PLAYER, QUAKE, type Swing } from './config';
+import { AIR_SWING, BOOTS, CART, CHAIN, COMBO, ECHO, PLAYER, QUAKE, type Swing } from './config';
 import type { Action, Controls } from './controls';
+import { armorOf } from './gear';
 import { sound } from './sound';
 import { has, maxMp, state } from './state';
 
@@ -24,6 +25,17 @@ export class Player {
   /** トロッコに乗っている間の行き先 */
   ride?: { dir: 1 | -1; end: number };
 
+  /** 今いる場所の風の速さ */
+  wind = { x: 0, y: 0 };
+  /** 鎖で引かれていく先 */
+  hook?: { x: number; y: number; boss: boolean; time: number };
+  /** 嵐鳥にしがみついている */
+  cling = false;
+  onChain?: () => void;
+  onAirJump?: () => void;
+  onGrab?: () => void;
+
+  private airJumps = 0;
   private g: Phaser.GameObjects.Graphics;
   private attack?: Attack;
   private quake?: 'wind' | 'dive' | 'recover';
@@ -88,20 +100,26 @@ export class Player {
     this.hurt -= dt;
     this.casting -= dt;
     this.cooldown -= dt;
-    state.mp = Math.min(maxMp(), state.mp + PLAYER.mpRegen * s);
+    state.mp = Math.min(maxMp(), state.mp + PLAYER.mpRegen * (armorOf(state.armor).regen ?? 1) * s);
     this.invulnerable -= dt;
     this.squash += (1 - this.squash) * Math.min(1, s * 14);
 
     const dir = Number(controls.isDown('right')) - Number(controls.isDown('left'));
-    if (this.quake) this.updateQuake(dt);
+    if (this.grounded) this.airJumps = 1;
+    if (this.hook) this.updateHook(dt);
+    else if (this.cling) this.updateCling(dt, dir, pressed);
+    else if (this.quake) this.updateQuake(dt);
     else if (this.hurt <= 0 || this.ride) {
       if (pressed.has('magic')) this.cast(dir);
       if (has('sword')) this.updateAttack(dt, dir);
       this.updateMove(s, dir);
-      this.updateJump(controls);
+      this.updateJump(controls, pressed.has('jump'));
+      if (pressed.has('chain') && has('chain') && !this.ride && this.cooldown <= 0) { this.cooldown = CHAIN.cooldownMs; this.onChain?.(); }
     }
     const falling = this.body.velocity.y > 0;
-    this.body.setGravityY(PLAYER.gravity * (falling ? PLAYER.fallGravity : 1));
+    const lifted = this.wind.y < 0 && !this.quake;
+    if (lifted && !this.hook && !this.cling) this.body.setVelocityY(approach(this.body.velocity.y, this.wind.y, 2300 * s));
+    this.body.setGravityY(lifted || this.hook || this.cling ? 0 : PLAYER.gravity * (falling ? PLAYER.fallGravity : 1));
     if (this.body.velocity.y > PLAYER.maxFall && this.quake !== 'dive') this.body.setVelocityY(PLAYER.maxFall);
     this.runPhase += Math.abs(this.body.velocity.x) * s * 0.055;
   }
@@ -147,6 +165,46 @@ export class Player {
     }
   }
 
+  // --- 共鳴鎖 ---
+
+  startHook(x: number, y: number, boss: boolean) {
+    this.hook = { x, y, boss, time: 0 };
+    this.attack = undefined;
+    this.jumping = false;
+    this.grounded = false;
+    this.coyote = 0;
+    this.facing = x > this.x ? 1 : -1;
+  }
+
+  private updateHook(dt: number) {
+    const h = this.hook!;
+    h.time += dt;
+    const dx = h.x - this.x, dy = h.y - (this.feet - 26), d = Math.hypot(dx, dy);
+    if (d > 26 && h.time < 700) {
+      this.body.setVelocity((dx / d) * CHAIN.speed, (dy / d) * CHAIN.speed);
+      return;
+    }
+    this.hook = undefined;
+    this.airJumps = 1;
+    this.squash = 1.2;
+    if (h.boss && d < 60) { this.cling = true; this.onGrab?.(); return; }
+    this.body.setVelocity(this.facing * 210, -CHAIN.launch);
+  }
+
+  private updateCling(dt: number, dir: number, pressed: Set<Action>) {
+    this.body.setVelocity(0, 0);
+    if (pressed.has('jump')) { this.letGo(dir * 200, -480); sound.jump(); return; }
+    this.updateAttack(dt, dir);
+  }
+
+  /** しがみついた手を離す */
+  letGo(vx: number, vy: number) {
+    this.cling = false;
+    this.attack = undefined;
+    this.airJumps = 1;
+    this.body.setVelocity(vx, vy);
+  }
+
   /** 傷つけずに押しのける */
   shove(dir: number) {
     this.attack = undefined;
@@ -184,10 +242,11 @@ export class Player {
     }
     if (dir && !a) this.facing = dir > 0 ? 1 : -1;
     const accel = this.grounded ? (dir ? PLAYER.groundAccel : PLAYER.groundDecel) : PLAYER.airAccel;
-    this.body.setVelocityX(approach(this.body.velocity.x, dir * PLAYER.runSpeed, accel * s));
+    const drift = this.wind.x * (this.grounded ? 0.45 : 1);
+    this.body.setVelocityX(approach(this.body.velocity.x, dir * PLAYER.runSpeed + drift, accel * s));
   }
 
-  private updateJump(controls: Controls) {
+  private updateJump(controls: Controls, fresh: boolean) {
     // 振っている最中は跳べないが、振り終わりの隙はジャンプで消せる
     const a = this.attack;
     const locked = a && !a.air && a.time < a.swing.windup + a.swing.active;
@@ -201,6 +260,14 @@ export class Player {
       this.body.setVelocityY(-PLAYER.jumpSpeed);
       sound.jump();
       this.onJump?.();
+    } else if (fresh && !this.grounded && this.coyote <= 0 && this.airJumps > 0 && has('boots') && !this.ride) {
+      this.airJumps--;
+      this.jumpBuffer = 0;
+      this.jumping = true;
+      this.squash = 1.2;
+      this.body.setVelocityY(-BOOTS.speed);
+      sound.airJump();
+      this.onAirJump?.();
     }
     if (this.jumping && this.body.velocity.y < 0 && !controls.isDown('jump')) {
       this.body.setVelocityY(this.body.velocity.y * PLAYER.jumpCut);
@@ -239,6 +306,8 @@ export class Player {
     this.hurt = PLAYER.hurtMs;
     this.invulnerable = PLAYER.invulnerableMs;
     this.quake = undefined;
+    this.hook = undefined;
+    this.cling = false;
     if (!this.ride) this.body.setVelocity(this.x < fromX ? -230 : 230, -260);
     return true;
   }
@@ -248,6 +317,8 @@ export class Player {
     this.attack = undefined;
     this.quake = undefined;
     this.ride = undefined;
+    this.hook = undefined;
+    this.cling = false;
     this.hurt = 0;
     this.jumping = false;
     this.fallSpeed = 0;
@@ -289,7 +360,8 @@ export class Player {
     this.limb(g, 2, hip, front.x, front.y - 3, 6, 0x5d4a45);
     for (const f of [back, front]) {
       g.fillStyle(INK).fillEllipse(f.x + 2, f.y - 3, 14, 9);
-      g.fillStyle(0x8a5a3a).fillEllipse(f.x + 2, f.y - 3, 10.5, 6);
+      g.fillStyle(has('boots') ? 0x5fb8b0 : 0x8a5a3a).fillEllipse(f.x + 2, f.y - 3, 10.5, 6);
+      if (has('boots')) g.fillStyle(0xffd872).fillTriangle(f.x - 3, f.y - 5, f.x - 10, f.y - 10, f.x - 4, f.y - 1);
     }
 
     const pose = this.swordPose(running, swing);

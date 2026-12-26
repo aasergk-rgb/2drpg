@@ -37,23 +37,28 @@ export function clearBaked(scene: Phaser.Scene) {
  */
 function bake(g: Phaser.GameObjects.Graphics, width: number, height: number, scale: number, offsetY = 0) {
   const { scene, depth, scrollFactorX, scrollFactorY } = g;
-  const full = document.createElement('canvas');
-  full.width = Math.ceil(width * scale);
-  full.height = Math.ceil(height * scale);
-  g.setScale(scale).generateTexture(full as unknown as string, full.width, full.height);
-  g.destroy();
-
-  const CHUNK = 1024;
+  const W = Math.ceil(width * scale), H = Math.ceil(height * scale);
+  // 下書き用の画像も、iPhone で扱える大きさ(約1600万画素)までに区切る
+  const CHUNK = 1024, PART = CHUNK * Math.max(1, Math.min(4, Math.floor(16_000_000 / H / CHUNK)));
   const images: Phaser.GameObjects.Image[] = [];
-  for (let x = 0; x < full.width; x += CHUNK) {
-    const key = `baked${depth}-${x}`;
-    const w = Math.min(CHUNK, full.width - x);
-    const tex = scene.textures.createCanvas(key, w, full.height)!;
-    tex.context.drawImage(full, -x, 0);
-    tex.refresh();
-    images.push(scene.add.image(x / scale, offsetY, key).setOrigin(0).setScale(1 / scale)
-      .setDepth(depth).setScrollFactor(scrollFactorX, scrollFactorY));
+  // 視差の設定が残っていると、書き出すときの横ずらしが打ち消される
+  g.setScrollFactor(0);
+  for (let from = 0; from < W; from += PART) {
+    const part = document.createElement('canvas');
+    part.width = Math.min(PART, W - from);
+    part.height = H;
+    g.setScale(scale).setPosition(-from, 0).generateTexture(part as unknown as string, part.width, H);
+    for (let x = 0; x < part.width; x += CHUNK) {
+      const key = `baked${depth}-${from + x}`;
+      const tex = scene.textures.createCanvas(key, Math.min(CHUNK, part.width - x), H)!;
+      tex.context.drawImage(part, -x, 0);
+      tex.refresh();
+      images.push(scene.add.image((from + x) / scale, offsetY, key).setOrigin(0).setScale(1 / scale)
+        .setDepth(depth).setScrollFactor(scrollFactorX, scrollFactorY));
+    }
+    part.width = part.height = 0;
   }
+  g.destroy();
   return images;
 }
 
@@ -142,6 +147,23 @@ function drawDecor(g: Phaser.GameObjects.Graphics, area: AreaDef, grid: Grid, th
       g.fillStyle(INK).fillEllipse(x, y - 62, 96, 92).fillStyle(0xd9572c).fillEllipse(x, y - 60, 84, 78).fillStyle(0xffb04a).fillEllipse(x, y - 50, 58, 50).fillStyle(0xffe9a8).fillEllipse(x, y - 42, 30, 26);
       for (let i = -3; i <= 3; i++) g.fillStyle(INK).fillRect(x + i * 14 - 2, y - 110, 4, 96);
       box(-22, -300, 44, 100, 0x4b3c3a);
+    } else if (d.kind === 'stairs') {
+      // 崖へ登る石段と、風よけの門
+      for (let i = 0; i < 5; i++) box(-44 + i * 9, -12 * (i + 1), 88 - i * 18, 12, i % 2 ? 0x8b8f94 : 0x9ba0a4);
+      box(-50, -128, 13, 128, 0x7f868c);
+      box(37, -128, 13, 128, 0x7f868c);
+      box(-62, -142, 124, 16, 0x99a1a6);
+      g.fillStyle(0x3fa09a).fillTriangle(x - 34, y - 126, x - 6, y - 126, x - 24, y - 88).fillTriangle(x + 2, y - 126, x + 30, y - 126, x + 14, y - 92);
+    } else if (d.kind === 'flag') {
+      box(-2.5, -104, 5, 104, 0x7d6a56);
+      g.fillStyle(INK).fillPoints([{ x: x + 1, y: y - 106 }, { x: x - 58, y: y - 100 }, { x: x - 44, y: y - 90 }, { x: x - 60, y: y - 76 }, { x: x + 1, y: y - 74 }], true);
+      g.fillStyle(d.tint ?? 0xd9704a).fillPoints([{ x: x - 1, y: y - 103 }, { x: x - 52, y: y - 97 }, { x: x - 40, y: y - 90 }, { x: x - 53, y: y - 79 }, { x: x - 1, y: y - 77 }], true);
+    } else if (d.kind === 'nest') {
+      for (let i = 0; i < 26; i++) {
+        const dx = -130 + rand(i) * 260, w = 70 + rand(i + 7) * 60, up = 6 + rand(i + 3) * 34, tilt = (rand(i + 11) - 0.5) * 26;
+        g.lineStyle(9, INK).lineBetween(x + dx - w / 2, y - up, x + dx + w / 2, y - up + tilt);
+        g.lineStyle(5, i % 2 ? 0x8a6a4c : 0xa9845c).lineBetween(x + dx - w / 2, y - up, x + dx + w / 2, y - up + tilt);
+      }
     } else if (d.kind === 'trunk') {
       const w = 330, top = 0;
       const bark = 0x7f7259;
@@ -185,7 +207,7 @@ export function drawTerrain(scene: Phaser.Scene, area: AreaDef, grid: Grid, them
 
   each((x, y, px, py) => {
     if (!cave[y][x]) return;
-    g.fillStyle(Phaser.Display.Color.IntegerToColor(theme.deep).darken(theme.dark ? 10 : 32).color).fillRect(px, py, TILE, TILE);
+    g.fillStyle(Phaser.Display.Color.IntegerToColor(theme.deep).darken(theme.dark ? 10 : theme.peaks ? 16 : 32).color).fillRect(px, py, TILE, TILE);
     if (rand(x * 7 + y * 31) > 0.72) g.fillStyle(theme.dark ? theme.soil : theme.deep, theme.dark ? 0.45 : 0.8).fillRoundedRect(px + 4, py + 9, 20, 11, 4);
   });
   drawDecor(g, area, grid, theme);
@@ -273,6 +295,26 @@ export function drawBackground(scene: Phaser.Scene, grid: Grid, theme: Theme) {
     { f: 0.25, color: theme.mid, base: 400, step: 86, size: 1.15, seed: 11 },
     { f: 0.5, color: theme.near, base: 450, step: 118, size: 1.12, seed: 47 },
   ];
+  if (theme.peaks) {
+    layers.forEach(({ f, color, step, seed }, n) => {
+      const g = scene.add.graphics().setScrollFactor(f, f * 0.6).setDepth(-30 + n * 10);
+      const width = worldW * f + VIEW_W, offset = tall * f * 0.6;
+      const pale = Phaser.Display.Color.IntegerToColor(color).lighten(9).color;
+      for (let i = 0; i * step * 1.9 < width + 100; i++) {
+        const x = i * step * 1.9 + rand(i + seed) * 70, h = 190 + rand(i * 2 + seed) * 210, w = 58 + rand(i * 3 + seed) * 46;
+        const top = 660 - h;
+        g.fillStyle(color).fillPoints([{ x: x - w, y: 720 }, { x: x - w * 0.8, y: top + 44 }, { x: x - w * 0.35, y: top }, { x: x + w * 0.4, y: top + 9 }, { x: x + w * 0.75, y: top + 70 }, { x: x + w, y: 720 }], true);
+        g.fillStyle(pale).fillPoints([{ x: x - w * 0.35, y: top }, { x: x + w * 0.4, y: top + 9 }, { x: x + w * 0.1, y: top + 26 }, { x: x - w * 0.1, y: 720 }, { x: x - w * 0.45, y: 720 }], true);
+      }
+      bake(g, width, 720, 1.5, offset);
+      const cloud = scene.add.graphics().setScrollFactor(f, f * 0.6).setDepth(-29 + n * 10);
+      cloud.fillStyle(0xf2f7f5, theme.fog * 2.4);
+      for (let i = 0; i * 130 < width; i++) cloud.fillEllipse(i * 130, 640 - n * 26 + rand(i + seed) * 60, 300, 90 + rand(i) * 60);
+      for (let i = 0; i * 420 < width; i++) cloud.fillEllipse(i * 420 + rand(i + seed) * 200, 90 + rand(i * 5 + seed) * 230, 170, 26).fillEllipse(i * 420 + 50 + rand(i + seed) * 200, 78 + rand(i * 5 + seed) * 230, 90, 30);
+      scene.tweens.add({ targets: bake(cloud, width, 720, 0.5, offset), x: '-=90', duration: 7000 + n * 2500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    });
+    return;
+  }
   layers.forEach(({ f, color, base, step, size, seed }, n) => {
     const g = scene.add.graphics().setScrollFactor(f, f * 0.6).setDepth(-30 + n * 10);
     const width = worldW * f + VIEW_W, offset = tall * f * 0.6;

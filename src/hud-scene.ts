@@ -77,7 +77,7 @@ export class HudScene extends Phaser.Scene {
     this.talkMark = this.add.text(VIEW_W - 146, TALK_Y + 114, '▼', { ...plain, fontSize: 16, color: '#ffd872' });
     this.talkBox = this.add.container(0, 0, [box, this.talkName, this.talkText, this.talkMark]).setDepth(100).setVisible(false);
 
-    this.controls.enabled = (a: Action) => (a === 'attack' ? has('sword') : a === 'magic' ? has('resonance') : a === 'swap' ? has('quake') : a === 'interact' ? !!this.prompt_ : true);
+    this.controls.enabled = (a: Action) => (a === 'attack' ? has('sword') : a === 'magic' ? has('resonance') : a === 'chain' ? has('chain') : a === 'swap' ? has('quake') : a === 'interact' ? !!this.prompt_ : true);
     const move = (p: Phaser.Input.Pointer) => {
       if (!p.wasTouch) return;
       this.registry.set('touch', true);
@@ -250,20 +250,21 @@ export class HudScene extends Phaser.Scene {
     }, cursor);
   }
 
-  private openGear() {
+  /** 剣と服を分けて並べ、数が増えても画面に収める */
+  private openGear(kind: 'weapon' | 'armor' = 'weapon') {
     const owned = <T extends { id: string }>(list: T[]) => list.filter((g, i) => i === 0 || has(`own:${g.id}`));
-    const wear = (kind: 'weapon' | 'armor', id: string) => () => {
+    const wear = (id: string) => () => {
       state[kind] = id;
       state.hp = Math.min(state.hp, maxHp());
       save();
-      this.openGear();
+      this.openGear(kind);
     };
     const mark = (on: boolean) => (on ? '● ' : '');
     this.choose({
-      title: '装備', body: '選ぶと身につけます(● が今の装備)',
+      title: kind === 'weapon' ? '装備:剣' : '装備:服', body: '選ぶと身につけます(● が今の装備)',
       options: [
-        ...owned(WEAPONS).map((w) => ({ label: mark(state.weapon === w.id) + w.name, note: w.note, act: wear('weapon', w.id) })),
-        ...owned(ARMORS).map((a) => ({ label: mark(state.armor === a.id) + a.name, note: a.note, act: wear('armor', a.id) })),
+        ...(kind === 'weapon' ? owned(WEAPONS) : owned(ARMORS)).map((w) => ({ label: mark(state[kind] === w.id) + w.name, note: w.note, act: wear(w.id) })),
+        { label: kind === 'weapon' ? '服を選ぶ' : '剣を選ぶ', act: () => this.openGear(kind === 'weapon' ? 'armor' : 'weapon') },
         { label: 'もどる', act: () => this.openMenu(1) },
       ],
       cancel: () => this.openMenu(1),
@@ -293,7 +294,7 @@ export class HudScene extends Phaser.Scene {
     const g = this.bars.clear();
     const max = maxHp();
     for (let i = 0; i < max; i++) {
-      const x = 32 + i * 29, y = 28;
+      const x = 32 + i * Math.min(29, 300 / max), y = 28;
       const heart = (r: number, color: number) => {
         g.fillStyle(color).fillCircle(x - r * 0.5, y - r * 0.25, r * 0.56).fillCircle(x + r * 0.5, y - r * 0.25, r * 0.56);
         g.fillTriangle(x - r, y, x + r, y, x, y + r);

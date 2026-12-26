@@ -15,6 +15,7 @@ export class Bat extends Enemy {
     this.timer = 300 + Math.random() * 500;
   }
 
+  get flies() { return true; }
   get harmful() { return this.alive && this.mode !== 'stun'; }
 
   protected onHit(b: Blow) {

@@ -77,6 +77,11 @@ class Sound {
   coin() { this.tone(1568, 1568, 0.06, 0.16, 'triangle'); this.tone(2093, 2093, 0.16, 0.12, 'triangle'); }
   fuse() { this.hiss(3800, 5200, 0.12, 0.3); }
   rail() { this.hiss(1500, 900, 0.05, 0.25); }
+  screech() { this.tone(900, 1500, 0.16, 0.22, 'sawtooth'); this.tone(1500, 1050, 0.24, 0.16, 'triangle'); }
+  gust() { this.hiss(500, 1500, 0.8, 0.55); }
+  bow() { this.tone(420, 160, 0.1, 0.35, 'triangle'); this.hiss(2600, 1200, 0.12, 0.35); }
+  chain() { this.bell(1760, 0.4, 0.25); this.hiss(2400, 5200, 0.16, 0.3); }
+  airJump() { this.hiss(900, 2600, 0.16, 0.45); this.bell(1568, 0.35, 0.16); }
   gate() { this.hiss(260, 90, 0.7, 0.9); this.tone(90, 55, 0.6, 0.5, 'triangle'); }
   spring() { this.tone(180, 720, 0.24, 0.35, 'triangle'); }
   pickup() { this.arp([784, 988, 1318], 0.07, 0.3); }

@@ -138,7 +138,7 @@ export class Item {
     }
     if (this.taken) return;
     const y = -30 + Math.sin(this.clock / 420) * 5;
-    const color = this.id === 'resonance' || this.id === 'quake' ? 0xffd872 : 0xc4e4ee;
+    const color = ['resonance', 'quake', 'boots', 'chain'].includes(this.id) ? 0xffd872 : 0xc4e4ee;
     g.fillStyle(color, 0.16).fillCircle(0, y, 27 + Math.sin(this.clock / 230) * 3);
     g.fillStyle(color, 0.4).fillCircle(0, y, 14);
     g.fillStyle(0xffffff).fillCircle(0, y, 6.5);

@@ -2,7 +2,7 @@
 
 横スクロールアクションRPG。企画の全体像は [docs/game-design.md](docs/game-design.md) にあります。
 
-現在は第3段階の途中で、序章から第2章「沈んだ鉱山」の終わりまで遊べます。村、森と鉱山の各3エリア、魔法「響弾」「震波」、トロッコ、店と装備、レベルアップ、自動セーブ、ボス2体が入っています。
+現在は第3段階の途中で、序章から第3章「風哭きの断崖」の終わりまで遊べます。村、森・鉱山・断崖の各3エリア、魔法「響弾」「震波」、二段ジャンプ、共鳴鎖、トロッコ、店と装備、レベルアップ、自動セーブ、ボス3体が入っています。
 
 ## 遊び方
 
@@ -18,10 +18,11 @@ npm run dev
 | 操作 | キーボード | タッチ |
 |---|---|---|
 | 移動 | ← → / A D | ◀ ▶ |
-| ジャンプ(長押しで高く) | Space / ↑ / W | 跳 |
+| ジャンプ(長押しで高く。第3章からは空中でもう一度) | Space / ↑ / W | 跳 |
 | 剣(続けて押すと3連撃) | J / Z | 剣 |
 | 魔法 | K / X | 響 / 震 |
 | 魔法の切り替え(第2章で震波を覚えてから) | L / C | 替 |
+| 共鳴鎖(第3章で覚えてから) | I / V | 鎖 |
 | 調べる・話す | E | 調 |
 | 会話を進める・決定 | J / Space / Enter | 画面をタップ |
 | メニュー | Esc | 右上の「メニュー」 |
@@ -40,8 +41,9 @@ npm run dev
 | `src/stage-scene.ts` | 攻撃判定、イベント、エリア移動などの進行 |
 | `src/hud-scene.ts` / `src/title-scene.ts` / `src/ui.ts` | 画面表示、会話と選択肢の窓、タイトル |
 | `src/player.ts` | 主人公の動きと描画 |
-| `src/enemy.ts` とその派生 | 敵の共通処理、`slime` `bat` `boar` `skeleton` `bug` `golem`、ボスの `stag` `forge` |
+| `src/enemy.ts` とその派生 | 敵の共通処理、`slime` `bat` `boar` `skeleton` `bug` `golem` `harpy` `sprite` `archer`、ボスの `stag` `forge` `sylphe` |
 | `src/props.ts` / `src/bell.ts` | 扉、宝箱、きのこ、落石、トロッコ、鐘、村人の描画 |
+| `src/wind.ts` | 風、崩れる足場、鎖と輪の描画 |
 | `src/level.ts` | 地形と背景の描画、当たり判定 |
 | `src/controls.ts` / `src/sound.ts` / `src/settings.ts` | 入力、効果音の合成、設定 |
 

@@ -151,3 +151,34 @@ export const FORGE = {
   sealMs: 5200,
   reach: 300,
 };
+
+/** 風鳴りの靴。空中でもう一度跳べる */
+export const BOOTS = { speed: 600 };
+
+/** 共鳴鎖。光る輪か、守りの解けた大きな敵に飛びつく。小さな敵は引き寄せる */
+export const CHAIN = {
+  range: 330,
+  speed: 820,
+  cooldownMs: 260,
+  damage: 8,
+  /** 輪に着いたあと、手を離して跳ね上がる速さ */
+  launch: 540,
+};
+
+export const HARPY = { width: 34, height: 36, hp: 52, xp: 24, gold: 11, sight: 400, telegraphMs: 520, restMs: 1500, shot: 250 };
+export const SPRITE = {
+  width: 34, height: 38, hp: 58, xp: 28, gold: 13, sight: 330, inhaleMs: 750, blowMs: 1500, restMs: 1500, reach: 270, push: 330,
+};
+export const ARCHER = { width: 28, height: 46, hp: 64, xp: 30, gold: 15, sight: 440, near: 120, walk: 70, aimMs: 760, restMs: 1300, shot: 470, gravity: 1300 };
+
+export const SYLPHE = {
+  width: 104, height: 66, hp: 1500, xp: 420,
+  /** 風をまとっている間に受ける割合 */
+  shield: 0.1,
+  /** 攻撃のあと、風がやんで鎖が届く時間 */
+  tiredMs: 2900,
+  /** しがみついていられる時間 */
+  clingMs: 2700,
+  /** 飛ぶ高さ(床からの距離) */
+  altitude: 236,
+};

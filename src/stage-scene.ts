@@ -1,15 +1,17 @@
 import Phaser from 'phaser';
-import { ARENA_BELLS, AREAS, type AreaDef, CRACKED, type Rect, type Theme, EMPTY, type EnemyKind, Grid, SOLID, THEMES, THORN, bellPlace, toPx } from './areas';
+import { ARENA_BELLS, AREAS, type AreaDef, CRACKED, type Rect, type Theme, EMPTY, type EnemyKind, Grid, LEDGE, SOLID, THEMES, THORN, bellPlace, toPx } from './areas';
+import { Archer } from './archer';
 import { Bat } from './bat';
 import { Bell } from './bell';
 import { Boar } from './boar';
 import { Bug } from './bug';
-import { BUG, ECHO, PLAYER, QUAKE, RENDER_SCALE, TILE, VIEW_H, VIEW_W } from './config';
+import { BUG, CHAIN, ECHO, PLAYER, QUAKE, RENDER_SCALE, TILE, VIEW_H, VIEW_W } from './config';
 import type { Controls } from './controls';
-import type { Blow, Boss, Enemy } from './enemy';
+import type { Blow, Boss, Enemy, Shot } from './enemy';
 import { Forge } from './forge';
 import { ARMORS, WEAPONS, weaponOf } from './gear';
 import { Golem } from './golem';
+import { Harpy } from './harpy';
 import type { HudScene } from './hud-scene';
 import { buildCollision, clearBaked, drawBackground, drawCrack, drawTerrain } from './level';
 import { Player } from './player';
@@ -18,18 +20,26 @@ import { settings } from './settings';
 import { Skeleton } from './skeleton';
 import { Slime } from './slime';
 import { sound } from './sound';
+import { Sprite } from './sprite';
 import { Stag } from './stag';
 import {
   type Place, freePoints, gainXp, has, magicPower, maxHp, maxMp, playTime, refill, save, setFlag, state, swordPower, voices,
 } from './state';
 import * as story from './story';
+import { Sylphe } from './sylphe';
 import { FONT } from './ui';
+import { Crumble, Wind, drawChain, drawRing } from './wind';
 
 interface Echo { x: number; y: number; vx: number; vy: number; left: number; blade?: boolean }
-interface Wave { x: number; y: number; dir: number; left: number }
+interface Wave { x: number; y: number; dir: number; left: number; wind?: boolean }
+type Catch = { x: number; y: number; ring?: boolean; foe?: Enemy };
 interface Drop { x: number; y: number; vy: number; life: number; coin?: number; vx?: number }
 interface Crack extends Rect { id: string; g: Phaser.GameObjects.Graphics }
 interface Cart { x: number; y: number; dir: 1 | -1; end: number }
+const REGIONS = [
+  { prefix: 'village', name: 'カンパネ村' }, { prefix: 'forest', name: 'ざわめきの森' },
+  { prefix: 'mine', name: '沈んだ鉱山' }, { prefix: 'cliff', name: '風哭きの断崖' },
+];
 interface Person { npc: story.Npc; x: number; y: number; g: Phaser.GameObjects.Graphics }
 
 export class StageScene extends Phaser.Scene {
@@ -46,6 +56,13 @@ export class StageScene extends Phaser.Scene {
   rocks: Rock[] = [];
   carts: Cart[] = [];
 
+  winds: Wind[] = [];
+  crumbles: Crumble[] = [];
+  shots: Shot[] = [];
+  rings: { x: number; y: number }[] = [];
+
+  private aimed?: Catch;
+  private link?: { x: number; y: number; time: number };
   private spawn!: Place;
   private controls!: Controls;
   private hud!: HudScene;
@@ -89,6 +106,8 @@ export class StageScene extends Phaser.Scene {
     this.cracks = [];
     this.rocks = [];
     this.carts = [];
+    this.shots = [];
+    this.aimed = this.link = undefined;
     this.shade = undefined;
   }
 
@@ -115,6 +134,12 @@ export class StageScene extends Phaser.Scene {
       drawCrack(g, c, theme);
       return { ...c, g };
     });
+    this.crumbles = area.crumbles.map((c) => {
+      this.grid.ledge(c.x0, c.x1, c.row);
+      return new Crumble(this, c.x0, c.x1, c.row);
+    });
+    this.winds = area.winds.map((w) => new Wind(w));
+    this.rings = area.rings.map((r) => toPx(r));
     const tiles = this.tiles = buildCollision(this, this.grid);
     this.rocks = area.rocks.map((r) => { const p = toPx(r); return new Rock(this, p.x, p.y, false); });
     this.carts = area.rails.flatMap((r) => {
@@ -151,7 +176,7 @@ export class StageScene extends Phaser.Scene {
     this.enemies = peaceful || (area.boss && has(area.boss.flag)) ? [] : area.enemies.map((e) => this.makeEnemy(e.kind, toPx(e)));
     this.player = new Player(this, this.spawn.x, this.spawn.y);
     this.safe = { x: this.spawn.x, y: this.spawn.y };
-    const walkers = this.enemies.filter((e) => !(e instanceof Bat)).map((e) => e.box);
+    const walkers = this.enemies.filter((e) => !e.flies).map((e) => e.box);
     const walls = this.gates.map((g) => g.box);
     this.physics.add.collider([this.player.box, ...walkers], tiles);
     this.physics.add.collider([this.player.box, ...walkers], walls);
@@ -162,6 +187,9 @@ export class StageScene extends Phaser.Scene {
     this.player.onJump = () => this.dust.explode(4, this.player.x, this.player.feet - 2);
     this.player.onCast = () => this.fireEcho();
     this.player.onQuake = () => this.shockwave();
+    this.player.onChain = () => this.throwChain();
+    this.player.onAirJump = () => { this.dust.explode(6, this.player.x, this.player.feet); this.ripple(this.player.x, this.player.feet, 30, 260); };
+    this.player.onGrab = () => { if (this.boss instanceof Sylphe) this.boss.grab(); };
     if (this.spawn.x > this.worldW / 2) this.player.facing = -1;
 
     this.fx = this.add.graphics().setDepth(42);
@@ -199,13 +227,22 @@ export class StageScene extends Phaser.Scene {
       };
       return golem;
     }
-    const boss: Boss = kind === 'stag' ? new Stag(this, this.grid, at) : new Forge(this, this.grid, at);
+    if (kind === 'sprite') return new Sprite(this, this.grid, at);
+    if (kind === 'harpy' || kind === 'archer') {
+      const foe = kind === 'harpy' ? new Harpy(this, this.grid, at) : new Archer(this, this.grid, at);
+      foe.onShot = (s) => this.shots.push(s);
+      return foe;
+    }
+    const boss: Boss = kind === 'stag' ? new Stag(this, this.grid, at) : kind === 'forge' ? new Forge(this, this.grid, at) : new Sylphe(this, this.grid, at);
+    if (boss instanceof Sylphe) boss.onShot = (s) => this.shots.push(s);
     boss.onSlam = (strong) => {
       sound.slam();
       this.shake(strong ? 320 : 200, strong ? 0.009 : 0.006);
       this.dust.explode(18, boss.x, boss.feet - 3);
     };
-    boss.onWave = (x, dir) => this.waves.push({ x: x + dir * 40, y: boss.feet, dir, left: kind === 'stag' ? 620 : 340 });
+    boss.onWave = (x, dir) => this.waves.push(kind === 'sylphe'
+      ? { x: x + dir * 40, y: at.y, dir, left: this.worldW, wind: true }
+      : { x: x + dir * 40, y: boss.feet, dir, left: kind === 'stag' ? 620 : 340 });
     boss.onRain = (xs) => {
       this.shake(500, 0.004);
       xs.forEach((x) => this.rocks.push(new Rock(this, x, 2 * TILE, true)));
@@ -226,6 +263,24 @@ export class StageScene extends Phaser.Scene {
           this.player.shove(dx < 0 ? -1 : 1);
           this.player.invulnerable = Math.max(this.player.invulnerable, 500);
         }
+        return;
+      }
+      if (phase === 'held') {
+        sound.hit(2);
+        this.shake(160, 0.004);
+        this.hud.toast('しがみついた! 今のうちに斬れ!');
+        return;
+      }
+      if (phase === 'shake') {
+        const p = this.player;
+        if (p.cling) { p.letGo(p.x < this.worldW / 2 ? 190 : -190, -260); p.invulnerable = Math.max(p.invulnerable, 900); }
+        this.mist.explode(14, boss.x, boss.y);
+        return;
+      }
+      if (phase === 'storm') {
+        sound.gust();
+        this.winds.push(new Wind({ x0: 1, x1: 34, y0: 0, y1: 15, x: 115, gust: true, sway: true }));
+        this.hud.say(story.BOSS3_STORM);
         return;
       }
       sound.roar();
@@ -275,12 +330,23 @@ export class StageScene extends Phaser.Scene {
         const gap = (e.x - p.x) * p.facing;
         return e.alive && gap > -10 && gap < e.body.width / 2 + 22 && Math.abs(e.feet - p.feet) < 60;
       });
+      p.wind = this.windAt(p.x, p.feet - 20);
+      const { boss } = this;
+      if (boss instanceof Sylphe) {
+        if (p.hook?.boss) { p.hook.x = boss.perch.x; p.hook.y = boss.perch.feet - 26; }
+        if (p.cling && boss.alive) p.body.reset(boss.perch.x, boss.perch.feet - PLAYER.height / 2);
+      }
+      this.aimed = has('chain') && !p.cling && !p.ride ? this.findCatch() : undefined;
       p.update(dt, this.controls, pressed);
     }
     this.enemies.forEach((e) => e.update(dt, { x: p.x, feet: p.feet, dead: p.dead || this.leaving }));
     this.strike();
     if (p.ride) this.rideCart();
     this.moveRocks(dt);
+    this.moveCrumbles(dt);
+    this.moveShots(dt);
+    this.winds.forEach((w) => w.update(dt));
+    if (this.link && (this.link.time -= dt) <= 0) this.link = undefined;
     this.moveEchoes(dt);
     this.moveWaves(dt);
     this.moveDrops(dt);
@@ -312,6 +378,9 @@ export class StageScene extends Phaser.Scene {
     if (this.area.id === 'village' && has('boss') && !has('return')) this.hud.say(story.RETURN, () => setFlag('return'));
     if (this.area.id === 'village' && has('boss2') && !has('ch2')) {
       this.hud.say(story.RETURN2, () => { this.progress('ch2'); this.chapterEnd('第2章 完', 8); });
+    }
+    if (this.area.id === 'village' && has('boss3') && !has('ch3')) {
+      this.hud.say(story.RETURN3, () => { this.progress('ch3'); this.chapterEnd('第3章 完', 12); });
     }
   }
 
@@ -412,7 +481,7 @@ export class StageScene extends Phaser.Scene {
   private openShop() {
     const goods = [
       ...WEAPONS.filter((w) => w.price).map((w) => ({ ...w, buy: () => { state.weapon = w.id; } })),
-      ...ARMORS.filter((a) => a.price).map((a) => ({ ...a, buy: () => { state.armor = a.id; } })),
+      ...ARMORS.filter((a) => a.price && (!a.need || has(a.need))).map((a) => ({ ...a, buy: () => { state.armor = a.id; } })),
     ].filter((g) => !has(`own:${g.id}`));
     this.hud.choose({
       title: 'ミレの店', body: goods.length ? `持っているお金 ${state.gold}` : 'ミレ「ぜんぶ買ってくれたね。ありがとう!」',
@@ -461,14 +530,24 @@ export class StageScene extends Phaser.Scene {
     const spots = state.flags.filter((f) => f.startsWith('bell:')).flatMap((f) => bellPlace(f.slice(5)) ?? []);
     const others = spots.filter((s) => !(s.area === here && Math.abs(s.x - this.player.x) < 60));
     if (!others.length) { this.hud.say(['ノノ:ほかの鐘を鳴らしたら、ここからひとっ飛びできるよ。']); return; }
-    this.hud.choose({
+    const jump = (s: (typeof others)[number]) => ({ label: s.name, act: () => { sound.chime(); this.go({ area: s.area, x: s.x, y: s.y }, 450); } });
+    const pick = (list: typeof others, back?: () => void) => this.hud.choose({
       title: 'どの鐘へ移動する?',
+      options: [...list.map(jump), { label: back ? 'もどる' : 'やめる', act: back ?? (() => {}) }],
+      cancel: back ?? (() => {}),
+    });
+    if (others.length <= 7) { pick(others); return; }
+    // 一覧が画面に収まらないので、先に地域を選ぶ
+    const regions = REGIONS.map((r) => ({ ...r, list: others.filter((s) => s.area.startsWith(r.prefix)) })).filter((r) => r.list.length);
+    const choose = () => this.hud.choose({
+      title: 'どこへ移動する?',
       options: [
-        ...others.map((s) => ({ label: s.name, act: () => { sound.chime(); this.go({ area: s.area, x: s.x, y: s.y }, 450); } })),
+        ...regions.map((r) => (r.list.length === 1 ? jump(r.list[0]) : { label: r.name, note: `小鐘 ${r.list.length}つ`, act: () => pick(r.list, choose) })),
         { label: 'やめる', act: () => {} },
       ],
       cancel: () => {},
     });
+    choose();
   }
 
   private offerLevelUp() {
@@ -505,11 +584,20 @@ export class StageScene extends Phaser.Scene {
       const dir = this.player.facing;
       this.echoes.push({ x: this.player.x + dir * 40, y: this.player.feet - 26, vx: dir * 620, vy: 0, left: 250, blade: true });
     }
+    // 羽や矢は剣で払える
+    this.shots = this.shots.filter((s) => {
+      if (!area.contains(s.x, s.y)) return true;
+      this.sparks.explode(5, s.x, s.y);
+      sound.clank();
+      state.mp = Math.min(maxMp(), state.mp + 2);
+      return false;
+    });
+    const air = attack.air ? weaponOf(state.weapon).air ?? 1 : 1;
     for (const e of this.enemies) {
       if (!e.alive || hit.has(e) || !this.touching(area, e)) continue;
       hit.add(e);
       state.mp = Math.min(maxMp(), state.mp + PLAYER.mpPerHit);
-      this.hurtEnemy(e, { kind: 'sword', damage: swing.damage * swordPower(), knockX: swing.knockX, knockY: swing.knockY, dir: this.player.facing }, step);
+      this.hurtEnemy(e, { kind: 'sword', damage: swing.damage * swordPower() * air, knockX: swing.knockX, knockY: swing.knockY, dir: this.player.facing }, step);
       this.freeze(swing.hitStop);
       this.shake(90, swing.shake);
     }
@@ -545,6 +633,8 @@ export class StageScene extends Phaser.Scene {
     sound.bell(196, 5, 0.7);
     this.waves = [];
     this.echoes = [];
+    this.shots = [];
+    if (this.player.cling) this.player.letGo(0, -120);
     this.freeze(420);
     this.shake(700, 0.008);
     this.leaving = true;
@@ -552,7 +642,7 @@ export class StageScene extends Phaser.Scene {
     gainXp(e.xp);
     refill();
     state.respawn = { area: 'village', x: 38.5 * TILE, y: 15 * TILE };
-    state.gold += this.area.id === 'arena' ? 60 : 120;
+    state.gold += this.area.id === 'arena' ? 60 : this.area.id === 'arena2' ? 120 : 200;
     this.rocks.forEach((r) => r.remove());
     const { flag, end } = this.area.boss!;
     setFlag(flag);
@@ -572,7 +662,7 @@ export class StageScene extends Phaser.Scene {
       const dx = (x - from.x) * p.facing, dy = y - from.y;
       const d = Math.hypot(dx, dy);
       if (d * weight >= score || d > ECHO.range || Math.abs(Phaser.Math.RadToDeg(Math.atan2(dy, dx))) > aim) return;
-      for (let s = 12; s < d - 14; s += 8) if (this.wallAt(from.x + ((x - from.x) * s) / d, from.y + (dy * s) / d)) return;
+      if (!this.clearLine(from, { x, y })) return;
       best = { x, y };
       score = d * weight;
     };
@@ -581,6 +671,94 @@ export class StageScene extends Phaser.Scene {
     const a = best ? Math.atan2(best.y - from.y, best.x - from.x) : p.facing > 0 ? 0 : Math.PI;
     this.echoes.push({ ...from, vx: Math.cos(a) * ECHO.speed, vy: Math.sin(a) * ECHO.speed, left: ECHO.range });
     sound.cast();
+  }
+
+  private clearLine(a: { x: number; y: number }, b: { x: number; y: number }) {
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    for (let s = 12; s < d - 14; s += 8) if (this.wallAt(a.x + ((b.x - a.x) * s) / d, a.y + ((b.y - a.y) * s) / d)) return false;
+    return true;
+  }
+
+  // --- 共鳴鎖と風 ---
+
+  /** 鎖が届く相手を選ぶ。輪を優先し、向いている側を先に見る */
+  private findCatch(): Catch | undefined {
+    const p = this.player, from = { x: p.x, y: p.feet - 28 };
+    let best: Catch | undefined;
+    let score = Infinity;
+    const consider = (c: Catch, weight: number, behind: number) => {
+      const dx = (c.x - from.x) * p.facing, d = Math.hypot(dx, c.y - from.y);
+      if (d > CHAIN.range || d < 44 || (dx < -24 && !behind)) return;
+      const cost = d * weight * (dx < -24 ? behind : 1);
+      if (cost < score && this.clearLine(from, c)) { best = c; score = cost; }
+    };
+    const { boss } = this;
+    if (boss instanceof Sylphe && boss.open) consider({ x: boss.perch.x, y: boss.perch.feet - 26, foe: boss }, 0.4, 1);
+    this.rings.forEach((r) => consider({ ...r, ring: true }, 0.55, 2.2));
+    this.enemies.filter((e) => e.alive && !e.isBoss).forEach((e) => consider({ x: e.x, y: e.y, foe: e }, 1, 0));
+    return best;
+  }
+
+  private throwChain() {
+    const p = this.player, c = this.findCatch();
+    if (!c) {
+      this.link = { x: p.x + p.facing * 90, y: p.feet - 60, time: 110 };
+      sound.empty();
+      return;
+    }
+    sound.chain();
+    if (c.ring || c.foe === this.boss) {
+      p.startHook(c.x, c.y, !c.ring);
+      return;
+    }
+    const e = c.foe!, dx = p.x - e.x, dy = p.feet - 24 - e.y;
+    this.link = { x: e.x, y: e.y, time: 170 };
+    this.hurtEnemy(e, {
+      kind: 'chain', damage: CHAIN.damage * magicPower(), knockX: Math.min(620, Math.max(0, Math.abs(dx) - 34) * 3.4),
+      knockY: Phaser.Math.Clamp(dy * 3, -300, 420), dir: Math.sign(dx) || 1,
+    }, 0);
+    this.freeze(50);
+  }
+
+  private windAt(x: number, y: number) {
+    const wind = { x: 0, y: 0 };
+    for (const w of this.winds) {
+      const v = w.at(x, y);
+      if (v) { wind.x += v.x; wind.y += v.y; }
+    }
+    for (const e of this.enemies) if (e instanceof Sprite) wind.x += e.breeze(x, y);
+    return wind;
+  }
+
+  private moveCrumbles(dt: number) {
+    const p = this.player;
+    for (const c of this.crumbles) {
+      const change = c.update(dt, p.onGround && c.holds(p.x, p.feet));
+      if (!change) continue;
+      const mid = ((c.x0 + c.x1 + 1) / 2) * TILE, y = c.row * TILE;
+      if (change === 'crack') { this.dust.explode(5, mid, y + 14); sound.rail(); continue; }
+      const gone = change === 'break';
+      for (let x = c.x0; x <= c.x1; x++) {
+        this.grid.cells[c.row][x] = gone ? EMPTY : LEDGE;
+        const tile = this.tiles.getTileAt(x, c.row);
+        if (gone) tile?.setCollision(false);
+        else tile?.setCollision(false, false, true, false);
+      }
+      if (gone) { this.debris.explode(8, mid, y + 8); if (Math.abs(mid - p.x) < 500) sound.crumble(); }
+    }
+  }
+
+  private moveShots(dt: number) {
+    const p = this.player;
+    this.shots = this.shots.filter((s) => {
+      s.x += (s.vx * dt) / 1000;
+      s.y += (s.vy * dt) / 1000;
+      s.left -= dt;
+      if (s.left <= 0 || this.wallAt(s.x, s.y)) return false;
+      if (this.leaving || Math.abs(s.x - p.x) > 15 || s.y < p.feet - 42 || s.y > p.feet - 2 || p.invulnerable > 0) return true;
+      if (p.damage(s.x - s.vx)) this.afterDamage();
+      return false;
+    });
   }
 
   private wallAt(x: number, y: number) {
@@ -711,7 +889,7 @@ export class StageScene extends Phaser.Scene {
     this.waves = this.waves.filter((w) => {
       w.x += (w.dir * 330 * dt) / 1000;
       w.left -= (330 * dt) / 1000;
-      if (Math.abs(w.x - p.x) < 24 && p.feet > w.y - 24 && p.feet < w.y + 30 && !this.leaving && p.damage(w.x)) this.afterDamage();
+      if (Math.abs(w.x - p.x) < 24 && p.feet > w.y - (w.wind ? 58 : 24) && p.feet < w.y + 30 && !this.leaving && p.damage(w.x)) this.afterDamage();
       return w.left > 0 && w.x > TILE && w.x < this.worldW - TILE && !this.wallAt(w.x, w.y - 8) && this.grid.at(w.x, w.y + 8) !== EMPTY;
     });
   }
@@ -809,7 +987,7 @@ export class StageScene extends Phaser.Scene {
       title,
       body: `時間 ${playTime()}  Lv ${state.level}\n倒した敵 ${state.defeated}  遺声 ${voices()} / ${voiceMax}`,
       options: [
-        { label: '村を歩く', note: has('ch2') ? '震波で、森の奥のひびも割れます' : 'ミレの店が開きました。鉱山は村の西です', act: () => {} },
+        { label: '村を歩く', note: has('ch3') ? '二段ジャンプと鎖で、前の土地の宝にも届きます' : has('ch2') ? '震波で、森の奥のひびも割れます' : 'ミレの店が開きました。鉱山は村の西です', act: () => {} },
         { label: 'タイトルへ', act: () => this.hud.toTitle() },
       ],
     });
@@ -837,6 +1015,10 @@ export class StageScene extends Phaser.Scene {
       state.mp = maxMp();
       state.spell = 'quake';
       this.hud.say(story.QUAKE_LINES);
+    } else if (it.id === 'boots' || it.id === 'chain') {
+      sound.treasure();
+      refill();
+      this.hud.say(it.id === 'boots' ? story.BOOTS_LINES : story.CHAIN_LINES);
     } else if (it.id.startsWith('gold:')) {
       sound.treasure();
       this.spill(it.x, it.y - 30, 100);
@@ -958,6 +1140,16 @@ export class StageScene extends Phaser.Scene {
     const { ride } = this.player;
     this.carts.filter((c) => !(ride && c.dir === ride.dir)).forEach((c) => drawCart(g, c.x, c.y, 0, false));
     if (ride) drawCart(g, this.player.x, this.player.feet, this.clock, true);
+    this.crumbles.forEach((c) => c.draw(this.clock));
+    const { aimed, player: p } = this;
+    this.rings.forEach((r) => drawRing(g, r.x, r.y, this.clock, has('chain'), !!aimed?.ring && aimed.x === r.x && aimed.y === r.y));
+    if (aimed?.foe && !aimed.foe.isBoss) g.lineStyle(2.5, 0xffd872, 0.55).strokeCircle(aimed.x, aimed.y, 25 + Math.sin(this.clock / 110) * 3);
+    const end = p.hook ?? this.link;
+    if (end) drawChain(g, p.x + p.facing * 10, p.feet - 30, end.x, end.y);
+    if (this.winds.length) {
+      const view = new Phaser.Geom.Rectangle(this.cam.x - 40, this.cam.y - 40, VIEW_W + 80, VIEW_H + 80);
+      this.winds.forEach((w) => w.draw(g, view));
+    }
     this.drawDarkness();
   }
 
@@ -1046,7 +1238,28 @@ export class StageScene extends Phaser.Scene {
       g.fillStyle(0xffd872, 0.35).fillCircle(b.x, b.y, 14 + pulse);
       g.fillStyle(0xfff3cf).fillCircle(b.x, b.y, 7);
     }
+    for (const s of this.shots) {
+      const d = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / d, uy = s.vy / d;
+      const at = (al: number, si: number) => ({ x: s.x + ux * al - uy * si, y: s.y + uy * al + ux * si });
+      if (s.kind === 'arrow') {
+        const a = at(-24, 0), b = at(9, 0);
+        g.lineStyle(6, 0x16242c).lineBetween(a.x, a.y, b.x, b.y).lineStyle(3, 0xe9dcc0).lineBetween(a.x, a.y, b.x, b.y);
+        g.fillStyle(0x16242c).fillPoints([at(5, -6), at(19, 0), at(5, 6)], true).fillStyle(0xff9a5a).fillPoints([at(7, -3.5), at(15, 0), at(7, 3.5)], true);
+      } else {
+        g.fillStyle(0x16242c).fillPoints([at(-18, 0), at(-4, -8), at(15, 0), at(-4, 8)], true);
+        g.fillStyle(0xff9a7a).fillPoints([at(-14, 0), at(-4, -5), at(11, 0), at(-4, 5)], true);
+        const a = at(-14, 0), b = at(9, 0);
+        g.lineStyle(1.5, 0xfff0e4).lineBetween(a.x, a.y, b.x, b.y);
+      }
+    }
     for (const w of this.waves) {
+      if (w.wind) {
+        for (let i = 0; i < 6; i++) {
+          const r = 10 + i * 5, y = w.y - 6 - i * 13, dx = Math.sin(this.clock / 90 + i * 0.9) * 5;
+          g.lineStyle(8, 0x16242c, 0.8).strokeEllipse(w.x + dx, y, r * 2, 11).lineStyle(4.5, i % 2 ? 0xbfe3e2 : 0xf2fbf9).strokeEllipse(w.x + dx, y, r * 2, 11);
+        }
+        continue;
+      }
       const y = w.y, h = 26 + Math.sin(this.clock / 40) * 4;
       g.fillStyle(0x16242c).fillTriangle(w.x - 26, y, w.x + 26, y, w.x + w.dir * 12, y - h - 5);
       g.fillStyle(0xd8b79a).fillTriangle(w.x - 21, y, w.x + 21, y, w.x + w.dir * 11, y - h);
