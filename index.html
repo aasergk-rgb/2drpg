@@ -5,18 +5,28 @@
 <title>残響の剣</title>
 <meta name="claude:search" content="横スクロールアクションRPG『残響の剣』の全編。鋳物師見習いの主人公が、霧に沈む村と森、沈んだ鉱山、風の断崖、水底の旧都、王都の大鐘楼を旅し、剣の3連撃と音の魔法で戦い、大鹿、炉の巨人、嵐の鳥、声なき聖歌隊、鐘守の長、砕けた大鐘のボスに挑む。2つの結末と音楽、二段ジャンプ、鎖での飛びつき、泳ぎと水位の仕掛け、トロッコ、店と装備、会話、レベルアップ、宝探し、自動セーブがあり、キーボードとタッチ操作に対応した日本語の2Dプラットフォーマーゲーム。">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="残響の剣">
 <style>
-html, body { margin: 0; height: 100%; background: #10202b; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: #0b0d18; overflow: hidden; }
 body { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #game { position: fixed; inset: 0; }
 #game canvas { display: block; }
-#rotate { display: none; position: fixed; inset: auto 0 12%; text-align: center; color: #ffe3a0; font: 16px/1.6 sans-serif; pointer-events: none; }
-@media (orientation: portrait) and (pointer: coarse) { #rotate { display: block; } }
+#gate { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: radial-gradient(circle at 50% 42%, #2b2450, #0b0d18 72%); color: #ffe9b8; text-align: center; }
+#gate[hidden] { display: none; }
+#gate p { margin: 0; font-size: 34px; }
+#gate p + p { font-size: 17px; line-height: 1.7; color: #d9d2e6; }
+#gate i { display: none; width: 46px; height: 82px; margin-bottom: 26px; border: 4px solid #e0b45c; border-radius: 10px; animation: turn 2.6s ease-in-out infinite; }
+#gate.turn i { display: block; }
+#gate.turn p { font-size: 24px; }
+#gate.turn p + p { font-size: 15px; }
+@keyframes turn { 0%, 25% { transform: none; } 60%, 100% { transform: rotate(-90deg); } }
 </style>
 </head>
 <body>
 <div id="game"></div>
-<div id="rotate">画面を横向きにすると遊びやすくなります</div>
+<div id="gate" hidden><i></i><p></p><p></p></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

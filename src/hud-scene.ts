@@ -3,6 +3,7 @@ import { RENDER_SCALE, VIEW_H, VIEW_W } from './config';
 import { TOUCH_BUTTONS, type Action, type Controls } from './controls';
 import { music } from './music';
 import { Pack } from './pack';
+import { canFull, isFull, toggleFull } from './screen';
 import { settings, toggle } from './settings';
 import { sound } from './sound';
 import { SPELL_NAMES, has, maxHp, maxMp, save, state, xpToNext } from './state';
@@ -270,6 +271,7 @@ export class HudScene extends Phaser.Scene {
         { label: `効果音:${settings.sound ? 'オン' : 'オフ'}`, act: flip('sound', 1) },
         { label: `音楽:${settings.music ? 'オン' : 'オフ'}`, act: flip('music', 2) },
         { label: `画面の揺れ:${settings.shake ? 'オン' : 'オフ'}`, act: flip('shake', 3) },
+        ...(canFull() ? [{ label: `全画面:${isFull() ? 'オン' : 'オフ'}`, act: toggleFull }] : []),
         { label: 'タイトルへ戻る', note: '最後に鳴らした鐘から再開します', act: () => this.toTitle() },
       ],
       cancel: () => {},

@@ -1,7 +1,9 @@
 /** 手触りの調整値。長さはワールド座標のpx、時間はms、速度はpx/秒。 */
 
-export const VIEW_W = 960;
+/** 見える範囲。横幅はスマホの画面に合わせて、遊び始める前に一度だけ決める(一番狭い広場が36マス) */
+export let VIEW_W = 960;
 export const VIEW_H = 540;
+export const setViewWidth = (w: number) => { VIEW_W = Math.min(36 * TILE, Math.max(960, w)); };
 /** 描画解像度の倍率。ワールド座標は変わらない */
 export const RENDER_SCALE = 2;
 export const TILE = 32;

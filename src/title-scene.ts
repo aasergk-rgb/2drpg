@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { AREAS, Grid, THEMES } from './areas';
 import { Ambience } from './backdrop';
 import { Bell } from './bell';
-import { RENDER_SCALE, VIEW_H, VIEW_W } from './config';
+import { RENDER_SCALE, TILE, VIEW_H, VIEW_W } from './config';
 import type { Controls } from './controls';
 import { Ground } from './ground';
 import { clearBaked, drawBackground } from './level';
@@ -10,11 +10,14 @@ import { music } from './music';
 import { css, glow, texture, vertical } from './paint';
 import { Player } from './player';
 import { sound } from './sound';
+import { canFull, isFull, toggleFull } from './screen';
 import { hasSave, loadGame, newGame, savedFlag, state } from './state';
 import { FONT, flourish, label, rowGlow } from './ui';
 
 
 const CX = VIEW_W / 2;
+/** 広い画面では、鐘も主人公も真ん中へ寄せる */
+const OX = (VIEW_W - 960) / 2;
 
 export class TitleScene extends Phaser.Scene {
   private bell!: Bell;
@@ -39,13 +42,13 @@ export class TitleScene extends Phaser.Scene {
     music.play('title', 4);
     this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE).fadeIn(900, 10, 14, 30);
     clearBaked(this);
-    const theme = THEMES.dusk, grid = new Grid(30, 20);
+    const theme = THEMES.dusk, grid = new Grid(42, 20);
     drawBackground(this, grid, theme);
     this.hill(grid);
     this.air = new Ambience(this, undefined, theme);
-    this.bell = new Bell(this, 742, 474, true);
+    this.bell = new Bell(this, OX + 742, 474, true);
     this.bell.rung = true;
-    this.hero = new Player(this, 212, 470);
+    this.hero = new Player(this, OX + 212, 470);
     this.hero.idle(0);
 
     this.rings = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setDepth(48);
@@ -58,15 +61,26 @@ export class TitleScene extends Phaser.Scene {
     this.items = hasSave()
       ? [{ text: 'つづきから', act: () => { loadGame(); this.leave(); } }, { text: 'はじめから', act: () => this.confirmNew(start) }]
       : [{ text: 'はじめる', act: start }];
+    if (canFull()) this.items.push({ text: isFull() ? '全画面をやめる' : '全画面にする', act: () => toggleFull() });
     this.build();
+    // 切り替わったら文字も直す
+    this.scale.on('resize', this.nameFull, this);
+    this.events.once('shutdown', () => this.scale.off('resize', this.nameFull, this));
+  }
+
+  private nameFull() {
+    const i = this.items.findIndex((it) => it.text.startsWith('全画面'));
+    if (i >= 0) this.labels[i].setText(isFull() ? '全画面をやめる' : '全画面にする');
   }
 
   /** 手前の丘。ゲーム中の地形と同じ描き方をする */
   private hill(grid: Grid) {
-    [[0, 3, 16], [4, 9, 15], [10, 14, 16], [15, 20, 16], [21, 26, 15], [27, 29, 16]].forEach(([a, b, y]) => grid.fill(a, b, y, 19, 1));
+    // 左右に6マスずつ余分に作り、画面の広さに合わせて切り取る
+    [[-6, 3, 16], [4, 9, 15], [10, 20, 16], [21, 26, 15], [27, 35, 16]].forEach(([a, b, y]) => grid.fill(a + 6, b + 6, y, 19, 1));
+    const from = 6 * TILE - OX;
     const key = 'baked-hill', t = this.textures.createCanvas(key, VIEW_W * 2, VIEW_H * 2)!;
-    t.context.setTransform(2, 0, 0, 2, 0, -12);
-    new Ground({ ...AREAS.village, decor: [], rails: [] }, grid, THEMES.dusk).paint(t.context, 0, VIEW_W);
+    t.context.setTransform(2, 0, 0, 2, -from * 2, -12);
+    new Ground({ ...AREAS.village, decor: [], rails: [] }, grid, THEMES.dusk).paint(t.context, from, from + VIEW_W);
     t.refresh();
     this.add.image(0, 0, key).setOrigin(0).setScale(0.5).setDepth(10);
   }
@@ -135,7 +149,7 @@ export class TitleScene extends Phaser.Scene {
     const g = this.rings.clear();
     for (let i = 0; i < 4; i++) {
       const t = ((this.clock / 5200 + i / 4) % 1), a = Math.sin(t * Math.PI) * 0.2;
-      g.lineStyle(2.4 - t * 1.6, 0xffcf80, a).strokeEllipse(742, 372, 90 + t * 760, 80 + t * 620);
+      g.lineStyle(2.4 - t * 1.6, 0xffcf80, a).strokeEllipse(OX + 742, 372, 90 + t * 760, 80 + t * 620);
     }
     const pressed = this.controls.takePressed();
     const n = this.items.length;

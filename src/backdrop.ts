@@ -193,7 +193,7 @@ export class Ambience {
     for (let i = 0; i < (cave && !theme.lava ? 14 : 30); i++) {
       const z = 0.6 + Math.random() * 0.9, s = 2 + Math.random() * (this.kind === 'firefly' ? 6 : 4);
       const img = scene.add.image(0, 0, glowKey(scene)).setScale((s * z) / 64).setTint(tint).setDepth(z > 1.1 ? 33 : -5).setScrollFactor(0).setBlendMode(Phaser.BlendModes.ADD);
-      this.motes.push({ img, x: Math.random() * 1100, y: Math.random() * 640, z, s: Math.random() * 6.28 });
+      this.motes.push({ img, x: Math.random() * (VIEW_W + 140), y: Math.random() * 640, z, s: Math.random() * 6.28 });
     }
   }
 
@@ -243,7 +243,7 @@ export class Ambience {
       m.x += (side + Math.sin(t * 0.7 + m.s) * 14) * (dt / 1000) * m.z;
       m.y += (up + Math.cos(t * 0.9 + m.s * 2) * 12) * (dt / 1000) * m.z;
       const blink = this.kind === 'firefly' ? Math.max(0, Math.sin(t * 1.4 + m.s * 3)) : 0.55 + Math.sin(t * 1.1 + m.s) * 0.35;
-      m.img.setPosition(wrap(m.x - camX * m.z, 1100) - 70, wrap(m.y - camY * m.z, 640) - 50).setAlpha(blink * (m.z > 1.1 ? 0.75 : 0.5));
+      m.img.setPosition(wrap(m.x - camX * m.z, VIEW_W + 140) - 70, wrap(m.y - camY * m.z, 640) - 50).setAlpha(blink * (m.z > 1.1 ? 0.75 : 0.5));
     }
   }
 }

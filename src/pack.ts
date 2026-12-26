@@ -14,7 +14,7 @@ export type Tab = 'gear' | 'map';
 type Part = Phaser.GameObjects.GameObject;
 interface Spot { x: number; y: number; w: number; h: number; focus: () => void; act: () => void; round?: boolean }
 
-const X = 40, Y = 26, W = VIEW_W - X * 2, H = VIEW_H - Y * 2;
+const W = 880, X = (VIEW_W - W) / 2, Y = 26, H = VIEW_H - Y * 2;
 
 // --- 地図 ---
 
