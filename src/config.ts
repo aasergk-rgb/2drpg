@@ -9,7 +9,6 @@ export const TILE = 32;
 export const PLAYER = {
   width: 22,
   height: 44,
-  maxHp: 5,
   runSpeed: 235,
   groundAccel: 2200,
   groundDecel: 2600,
@@ -28,6 +27,10 @@ export const PLAYER = {
   attackBufferMs: 220,
   hurtMs: 280,
   invulnerableMs: 1100,
+  mpRegen: 5,
+  /** 剣を当てたときに戻る魔力 */
+  mpPerHit: 7,
+  mushroomSpeed: 980,
 };
 
 export interface Swing {
@@ -61,10 +64,25 @@ export const AIR_SWING: Swing = {
   knockX: 160, knockY: -120, hitStop: 60, shake: 0.002, from: -140, to: 105,
 };
 
+/** 魔法「響弾」 */
+export const ECHO = {
+  cost: 20,
+  damage: 16,
+  speed: 560,
+  range: 480,
+  /** 自動でねらう角度の幅(度)。正面からの上下 */
+  aim: 68,
+  /** 鐘だけは、ほぼ真上でもねらえる */
+  aimBell: 110,
+  castMs: 240,
+  cooldownMs: 330,
+};
+
 export const SLIME = {
   width: 36,
   height: 26,
   hp: 40,
+  xp: 6,
   sight: 230,
   /** 飛びかかる前の予備動作 */
   telegraphMs: 480,
@@ -75,4 +93,21 @@ export const SLIME = {
   leapY: 340,
   gravity: 1300,
   stunMs: 320,
+};
+
+export const BAT = { width: 28, height: 22, hp: 20, xp: 5, sight: 250, telegraphMs: 420, diveMs: 620, restMs: 1300 };
+
+export const BOAR = {
+  width: 50, height: 32, hp: 70, xp: 12, sight: 300, walk: 45, charge: 390,
+  telegraphMs: 620, chargeMs: 1300, stunMs: 1500, gravity: 1300,
+};
+
+export const STAG = {
+  width: 84, height: 72, hp: 560, xp: 130, gravity: 1500,
+  charge: 470, leapY: 640, stunMs: 2500,
+  /** 壁にぶつかって動けない間に受けるダメージの倍率 */
+  stunBonus: 1.5,
+  /** 霧をまとっている間に受けるダメージの倍率 */
+  fogGuard: 0.12,
+  fogReturnMs: 13000,
 };

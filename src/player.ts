@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
-import { AIR_SWING, COMBO, PLAYER, type Swing } from './config';
+import { AIR_SWING, COMBO, ECHO, PLAYER, type Swing } from './config';
 import type { Action, Controls } from './controls';
 import { sound } from './sound';
+import { has, maxMp, state } from './state';
 
 const INK = 0x16242c;
 const approach = (v: number, to: number, step: number) =>
@@ -12,14 +13,18 @@ interface Attack { swing: Swing; step: number; time: number; air: boolean; hit: 
 export class Player {
   readonly box: Phaser.GameObjects.Zone;
   readonly body: Phaser.Physics.Arcade.Body;
-  hp = PLAYER.maxHp;
   facing: 1 | -1 = 1;
   invulnerable = 0;
+  /** 目の前に敵がいる。踏み込みですり抜けないために使う */
+  crowded = false;
   onLand?: (speed: number) => void;
   onJump?: () => void;
+  onCast?: () => void;
 
   private g: Phaser.GameObjects.Graphics;
   private attack?: Attack;
+  private casting = 0;
+  private cooldown = 0;
   private coyote = 0;
   private jumpBuffer = 0;
   private attackBuffer = 0;
@@ -37,14 +42,14 @@ export class Player {
     this.box = scene.add.zone(x, y - PLAYER.height / 2, PLAYER.width, PLAYER.height);
     scene.physics.add.existing(this.box);
     this.body = this.box.body as Phaser.Physics.Arcade.Body;
-    this.body.setMaxVelocityY(PLAYER.maxFall);
     this.g = scene.add.graphics().setDepth(30);
   }
 
   get x() { return this.box.x; }
   get feet() { return this.box.y + PLAYER.height / 2; }
   get onGround() { return this.grounded; }
-  get dead() { return this.hp <= 0; }
+  get dead() { return state.hp <= 0; }
+  get falling() { return this.body.velocity.y > 60; }
 
   /** 攻撃判定が出ている間だけ、その範囲を返す */
   get hitArea(): Phaser.Geom.Rectangle | undefined {
@@ -76,25 +81,55 @@ export class Player {
     this.jumpBuffer = pressed.has('jump') ? PLAYER.jumpBufferMs : this.jumpBuffer - dt;
     this.attackBuffer = pressed.has('attack') ? PLAYER.attackBufferMs : this.attackBuffer - dt;
     this.hurt -= dt;
+    this.casting -= dt;
+    this.cooldown -= dt;
+    state.mp = Math.min(maxMp(), state.mp + PLAYER.mpRegen * s);
     this.invulnerable -= dt;
     this.squash += (1 - this.squash) * Math.min(1, s * 14);
 
     const dir = Number(controls.isDown('right')) - Number(controls.isDown('left'));
     if (this.hurt <= 0) {
-      this.updateAttack(dt, dir);
+      if (pressed.has('magic')) this.cast(dir);
+      if (has('sword')) this.updateAttack(dt, dir);
       this.updateMove(s, dir);
       this.updateJump(controls);
     }
     const falling = this.body.velocity.y > 0;
     this.body.setGravityY(PLAYER.gravity * (falling ? PLAYER.fallGravity : 1));
+    if (this.body.velocity.y > PLAYER.maxFall) this.body.setVelocityY(PLAYER.maxFall);
     this.runPhase += Math.abs(this.body.velocity.x) * s * 0.055;
+  }
+
+  private cast(dir: number) {
+    if (!has('resonance') || this.cooldown > 0) return;
+    if (state.mp < ECHO.cost) { sound.empty(); return; }
+    // 剣の振り終わりからは、すぐ魔法につなげられる
+    const a = this.attack;
+    if (a && a.time < a.swing.windup + a.swing.active) return;
+    this.attack = undefined;
+    if (dir) this.facing = dir > 0 ? 1 : -1;
+    state.mp -= ECHO.cost;
+    this.casting = ECHO.castMs;
+    this.cooldown = ECHO.cooldownMs;
+    this.onCast?.();
+  }
+
+  bounce() {
+    this.attack = undefined;
+    this.jumping = false;
+    this.grounded = false;
+    this.coyote = 0;
+    this.jumpBuffer = 0;
+    this.squash = 1.3;
+    this.fallSpeed = 0;
+    this.body.setVelocityY(-PLAYER.mushroomSpeed);
   }
 
   private updateMove(s: number, dir: number) {
     const a = this.attack;
     if (a && !a.air) {
       // 踏み込みは振り始めだけ。命中したら止まり、敵をすり抜けない
-      const pushing = a.time < a.swing.windup + a.swing.active && !a.hit.size;
+      const pushing = a.time < a.swing.windup + a.swing.active && !a.hit.size && !this.crowded;
       this.body.setVelocityX(pushing
         ? a.swing.lunge * this.facing
         : approach(this.body.velocity.x, 0, PLAYER.groundDecel * 1.5 * s));
@@ -150,7 +185,8 @@ export class Player {
   /** ダメージを受けたら true */
   damage(fromX: number) {
     if (this.invulnerable > 0 || this.dead) return false;
-    this.hp--;
+    this.casting = 0;
+    state.hp--;
     this.attack = undefined;
     this.jumping = false;
     this.hurt = PLAYER.hurtMs;
@@ -240,7 +276,7 @@ export class Player {
     g.fillStyle(0xd9503f).fillEllipse(lean, neck, 14.5, 6);
 
     this.drawTrail(g, shoulder);
-    this.drawSword(g, hand, pose.blade);
+    if (has('sword')) this.drawSword(g, hand, pose.blade);
     this.limb(g, shoulder.x, shoulder.y, hand.x, hand.y, 5, 0x4fb5ac);
     g.fillStyle(INK).fillCircle(hand.x, hand.y, 4.6);
     g.fillStyle(0xf3c9a0).fillCircle(hand.x, hand.y, 3);
@@ -255,6 +291,7 @@ export class Player {
 
   private swordPose(running: boolean, swing: number) {
     const a = this.attack;
+    if (this.casting > 0) return { angle: -8, arm: 17, blade: -62 };
     if (!a) {
       if (!this.grounded) return { angle: 40, arm: 12, blade: -35 };
       return running ? { angle: 80 + swing * 25, arm: 12, blade: 155 + swing * 8 } : { angle: 62, arm: 12, blade: -28 };

@@ -68,6 +68,21 @@ class Sound {
   land() { this.hiss(320, 120, 0.09, 0.6); }
   hurt() { this.tone(320, 90, 0.28, 0.45, 'sawtooth'); }
   leap() { this.tone(160, 340, 0.16, 0.25, 'square'); }
+  cast() { this.bell(1318, 0.5, 0.25); this.hiss(1800, 4200, 0.16, 0.25); }
+  empty() { this.tone(150, 110, 0.12, 0.25, 'triangle'); }
+  chime() { this.bell(1046, 1.6, 0.4); }
+  gate() { this.hiss(260, 90, 0.7, 0.9); this.tone(90, 55, 0.6, 0.5, 'triangle'); }
+  spring() { this.tone(180, 720, 0.24, 0.35, 'triangle'); }
+  pickup() { this.arp([784, 988, 1318], 0.07, 0.3); }
+  treasure() { this.arp([523, 659, 784, 1046, 1318], 0.11, 0.35); }
+  levelUp() { this.arp([523, 784, 1046, 1568], 0.09, 0.4); }
+  talk() { this.tone(520, 480, 0.04, 0.12, 'triangle'); }
+  select() { this.tone(700, 900, 0.05, 0.2, 'triangle'); }
+  roar() { this.tone(210, 62, 0.9, 0.7, 'sawtooth'); this.hiss(500, 120, 0.8, 0.8); }
+  slam() { this.tone(110, 32, 0.4, 0.9, 'triangle'); this.hiss(240, 70, 0.35, 1); }
+  private arp(notes: number[], gap: number, vol: number) {
+    notes.forEach((f, i) => window.setTimeout(() => this.bell(f, 0.6, vol), i * gap * 1000));
+  }
   burst() { this.hiss(900, 200, 0.3, 0.7); }
 }
 

@@ -1,0 +1,97 @@
+/** 進行状況。変わるたびに保存するので、いつ閉じても続きから遊べる */
+
+export type Stat = 'life' | 'sword' | 'magic';
+
+export interface Place { area: string; x: number; y: number }
+
+export interface GameState {
+  version: 1;
+  hp: number;
+  mp: number;
+  level: number;
+  xp: number;
+  stats: Record<Stat, number>;
+  /** 開けた宝箱、起きた出来事、鳴らした鐘など */
+  flags: string[];
+  respawn: Place;
+  time: number;
+  defeated: number;
+}
+
+const KEY = 'zankyo-save';
+export const MAX_LEVEL = 20;
+export const VOICE_TOTAL = 16;
+
+const fresh = (): GameState => ({
+  version: 1,
+  hp: 5,
+  mp: 60,
+  level: 1,
+  xp: 0,
+  stats: { life: 0, sword: 0, magic: 0 },
+  flags: [],
+  respawn: { area: 'village', x: 26.5 * 32, y: 15 * 32 },
+  time: 0,
+  defeated: 0,
+});
+
+export let state = fresh();
+
+function read(): GameState | undefined {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    if (s?.version === 1 && Array.isArray(s.flags) && s.respawn?.area) {
+      const base = fresh();
+      return { ...base, ...s, stats: { ...base.stats, ...s.stats } };
+    }
+  } catch { /* 壊れた保存データや、保存できない環境では新しく始める */ }
+  return undefined;
+}
+
+export const hasSave = () => !!read();
+export function newGame() { state = fresh(); }
+export function loadGame() { state = read() ?? fresh(); }
+export function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* 保存できなくても遊べる */ }
+}
+
+export const has = (flag: string) => state.flags.includes(flag);
+export function setFlag(flag: string) {
+  if (!has(flag)) state.flags.push(flag);
+  save();
+}
+const countFlags = (prefix: string) => state.flags.filter((f) => f.startsWith(prefix)).length;
+
+export const voices = () => countFlags('voice:');
+export const maxHp = () => 5 + state.stats.life + countFlags('heart:');
+export const maxMp = () => 60 + state.stats.magic * 15;
+export const swordPower = () => 1 + state.stats.sword * 0.15;
+export const magicPower = () => 1 + state.stats.magic * 0.3;
+export const xpToNext = () => Math.round(20 * state.level ** 1.5);
+
+/** 経験値を足し、上がったレベルの数を返す */
+export function gainXp(amount: number) {
+  state.xp += amount;
+  let ups = 0;
+  while (state.level < MAX_LEVEL && state.xp >= xpToNext()) {
+    state.xp -= xpToNext();
+    state.level++;
+    ups++;
+  }
+  save();
+  return ups;
+}
+
+/** まだ割り振っていないレベルアップの回数 */
+export const freePoints = () =>
+  state.level - 1 - state.stats.life - state.stats.sword - state.stats.magic;
+
+export function refill() {
+  state.hp = maxHp();
+  state.mp = maxMp();
+}
+
+export function playTime() {
+  const sec = Math.floor(state.time / 1000);
+  return `${Math.floor(sec / 60)}分${String(sec % 60).padStart(2, '0')}秒`;
+}

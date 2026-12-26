@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 
 const INK = 0x16242c;
 
-/** 剣で鳴らす鐘。通常の鐘は復活地点、goal はステージの終点 */
+/** 剣で鳴らす鐘。回復・記録・移動の拠点になる。goal は大きな飾り用 */
 export class Bell {
   readonly area: Phaser.Geom.Rectangle;
   rung = false;
@@ -11,7 +11,7 @@ export class Bell {
   private clock = 0;
   private size: number;
 
-  constructor(scene: Phaser.Scene, readonly x: number, readonly y: number, readonly goal: boolean) {
+  constructor(scene: Phaser.Scene, readonly x: number, readonly y: number, readonly goal: boolean, readonly id = '') {
     this.size = goal ? 1.9 : 1;
     const s = this.size;
     this.area = new Phaser.Geom.Rectangle(x - 24 * s, y - 82 * s, 48 * s, 82 * s);
@@ -22,6 +22,9 @@ export class Bell {
     this.rung = true;
     this.swing = 1;
   }
+
+  /** ひびの入った鐘が、鳴らずに揺れる */
+  nudge() { this.swing = 0.4; }
 
   draw(dt: number) {
     this.clock += dt;

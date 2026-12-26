@@ -1,0 +1,97 @@
+import Phaser from 'phaser';
+import type { Grid } from './areas';
+
+export const INK = 0x16242c;
+
+export interface Target { x: number; feet: number; dead: boolean }
+export interface Blow { damage: number; knockX: number; knockY: number; dir: number }
+
+/** 敵に共通する、体力・のけぞり・体力バーの扱い */
+export abstract class Enemy {
+  readonly box: Phaser.GameObjects.Zone;
+  readonly body: Phaser.Physics.Arcade.Body;
+  abstract readonly xp: number;
+  hp: number;
+  alive = true;
+  protected g: Phaser.GameObjects.Graphics;
+  protected facing: 1 | -1 = -1;
+  protected flash = 0;
+  protected clock = Math.random() * 1000;
+  protected timer = 400;
+  protected squash = 1;
+  private showHp = 0;
+
+  constructor(
+    protected scene: Phaser.Scene, protected grid: Grid, protected home: { x: number; y: number },
+    protected w: number, protected h: number, protected maxHp: number,
+  ) {
+    this.hp = maxHp;
+    this.box = scene.add.zone(home.x, home.y - h / 2, w, h);
+    scene.physics.add.existing(this.box);
+    this.body = this.box.body as Phaser.Physics.Arcade.Body;
+    this.g = scene.add.graphics().setDepth(20);
+  }
+
+  get x() { return this.box.x; }
+  get y() { return this.box.y; }
+  get feet() { return this.box.y + this.h / 2; }
+  /** 触れると傷つく状態か */
+  get harmful() { return this.alive; }
+  get isBoss() { return false; }
+
+  /** 実際に与えたダメージを返す */
+  hit(blow: Blow): number {
+    const damage = Math.max(1, Math.round(blow.damage * this.damageRate()));
+    this.hp -= damage;
+    this.flash = 90;
+    this.showHp = 2500;
+    this.onHit(blow);
+    if (this.hp <= 0) this.kill();
+    return damage;
+  }
+
+  kill() {
+    this.alive = false;
+    this.body.setVelocity(0, 0);
+    this.body.enable = false;
+    this.g.clear();
+  }
+
+  update(dt: number, target: Target) {
+    if (!this.alive) return;
+    this.clock += dt;
+    this.timer -= dt;
+    this.flash -= dt;
+    this.showHp -= dt;
+    this.think(dt, target);
+  }
+
+  draw() {
+    if (!this.alive) return;
+    this.g.clear();
+    this.paint();
+    if (this.showHp > 0 && !this.isBoss) {
+      const y = -this.h - 26;
+      this.g.fillStyle(INK).fillRect(-19, y, 38, 6);
+      const w = 36 * Math.max(0, this.hp / this.maxHp);
+      this.g.fillStyle(0xe06a54).fillRect(this.g.scaleX > 0 ? -18 : 18 - w, y + 1, w, 4);
+    }
+  }
+
+  protected damageRate() { return 1; }
+  protected onHit(_blow: Blow) {}
+  protected abstract think(dt: number, target: Target): void;
+  protected abstract paint(): void;
+
+  protected limb(x1: number, y1: number, x2: number, y2: number, w: number, color: number) {
+    for (const [width, c] of [[w + 3.5, INK], [w, color]] as const) {
+      this.g.lineStyle(width, c).lineBetween(x1, y1, x2, y2);
+      this.g.fillStyle(c).fillCircle(x1, y1, width / 2).fillCircle(x2, y2, width / 2);
+    }
+  }
+  /** 輪郭つきの楕円 */
+  protected blob(x: number, y: number, w: number, h: number, color: number) {
+    this.g.fillStyle(INK).fillEllipse(x, y, w + 4.5, h + 4.5);
+    this.g.fillStyle(color).fillEllipse(x, y, w, h);
+  }
+}

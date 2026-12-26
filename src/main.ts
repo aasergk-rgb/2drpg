@@ -4,6 +4,7 @@ import { Controls } from './controls';
 import { HudScene } from './hud-scene';
 import { sound } from './sound';
 import { StageScene } from './stage-scene';
+import { TitleScene } from './title-scene';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -21,7 +22,7 @@ const game = new Phaser.Game({
       g.registry.set('touch', window.matchMedia('(pointer: coarse)').matches);
     },
   },
-  scene: [StageScene, HudScene],
+  scene: [TitleScene, StageScene, HudScene],
 });
 
 for (const type of ['keydown', 'pointerdown', 'touchend']) window.addEventListener(type, () => sound.unlock(), true);
