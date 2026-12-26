@@ -1,3 +1,4 @@
+import { music } from './music';
 import { settings } from './settings';
 
 /** 音声ファイルを使わず、その場で効果音を合成する */
@@ -16,6 +17,7 @@ class Sound {
       this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate / 2, this.ctx.sampleRate);
       const data = this.noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      music.attach(this.ctx, this.ctx.destination, this.noise);
     }
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }

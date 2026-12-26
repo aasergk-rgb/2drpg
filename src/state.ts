@@ -83,6 +83,7 @@ export function flipFlag(flag: string) {
   else state.flags.push(flag);
   save();
 }
+export const cleared = () => (has('end:echo') ? 2 : has('end:quiet') ? 1 : 0);
 const countFlags = (prefix: string) => state.flags.filter((f) => f.startsWith(prefix)).length;
 
 export const voices = () => countFlags('voice:');

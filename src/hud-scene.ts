@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { RENDER_SCALE, VIEW_H, VIEW_W } from './config';
 import { ARMORS, WEAPONS } from './gear';
 import { TOUCH_BUTTONS, type Action, type Controls } from './controls';
+import { music } from './music';
 import { settings, toggle } from './settings';
 import { sound } from './sound';
 import { SPELL_NAMES, VOICE_TOTAL, has, maxHp, maxMp, playTime, save, state, voices, xpToNext } from './state';
@@ -41,6 +42,8 @@ export class HudScene extends Phaser.Scene {
   private cursor = 0;
   /** 窓が開いた直後の、うっかり入力を無視する残り時間 */
   private guard = 0;
+  /** 結末の場面では、目的の表示を消す */
+  quiet = false;
   private prompt_?: string;
   private boss?: { name: string; ratio: number };
 
@@ -98,7 +101,7 @@ export class HudScene extends Phaser.Scene {
     }
     const touch = this.registry.get('touch') as boolean;
     this.drawBars();
-    this.goal.setText(this.boss ? '' : `目的:${objective()}`);
+    this.goal.setText(this.boss || this.quiet ? '' : `目的:${objective()}`);
     this.level.setText(`Lv ${state.level}`);
     this.spell.setText(has('quake') ? SPELL_NAMES[state.spell][0] : '').setX(32 + maxMp() * 1.7);
     this.gold.setText(has('ch1') || state.gold ? `${state.gold}` : '');
@@ -233,7 +236,7 @@ export class HudScene extends Phaser.Scene {
 
   openMenu(cursor = 0) {
     if (this.busy) return;
-    const flip = (name: 'sound' | 'shake', i: number) => () => { toggle(name); this.openMenu(i); };
+    const flip = (name: 'sound' | 'music' | 'shake', i: number) => () => { toggle(name); music.fade(); this.openMenu(i); };
     this.choose({
       title: 'メニュー',
       body: `Lv ${state.level}  次のレベルまで ${Math.max(0, xpToNext() - state.xp)}\n`
@@ -242,8 +245,9 @@ export class HudScene extends Phaser.Scene {
       options: [
         { label: 'つづける', act: () => {} },
         { label: '装備', note: `${WEAPONS.find((w) => w.id === state.weapon)?.name} / ${ARMORS.find((a) => a.id === state.armor)?.name}`, act: () => this.openGear() },
-        { label: `音:${settings.sound ? 'オン' : 'オフ'}`, act: flip('sound', 2) },
-        { label: `画面の揺れ:${settings.shake ? 'オン' : 'オフ'}`, act: flip('shake', 3) },
+        { label: `効果音:${settings.sound ? 'オン' : 'オフ'}`, act: flip('sound', 2) },
+        { label: `音楽:${settings.music ? 'オン' : 'オフ'}`, act: flip('music', 3) },
+        { label: `画面の揺れ:${settings.shake ? 'オン' : 'オフ'}`, act: flip('shake', 4) },
         { label: 'タイトルへ戻る', note: '最後に鳴らした鐘から再開します', act: () => this.toTitle() },
       ],
       cancel: () => {},

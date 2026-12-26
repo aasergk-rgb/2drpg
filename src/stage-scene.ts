@@ -23,12 +23,16 @@ import { sound } from './sound';
 import { Sprite } from './sprite';
 import { Stag } from './stag';
 import {
-  type Place, freePoints, gainXp, has, magicPower, maxHp, maxMp, playTime, refill, save, setFlag, state, swordPower, voices, type Spell, flipFlag,
+  type Place, freePoints, gainXp, has, magicPower, maxHp, maxMp, playTime, refill, save, setFlag, state, swordPower, voices, type Spell, VOICE_TOTAL, flipFlag,
 } from './state';
 import * as story from './story';
 import { Sylphe } from './sylphe';
 import { FONT } from './ui';
 import { Choir } from './choir';
+import { GreatBell } from './great-bell';
+import { Knight } from './knight';
+import { type Mood, music } from './music';
+import { Olga } from './olga';
 import { Mirror } from './mirror';
 import { Phantom, Vent } from './phantom';
 import { Serpent } from './serpent';
@@ -45,7 +49,7 @@ interface Cart { x: number; y: number; dir: 1 | -1; end: number }
 const REGIONS = [
   { prefix: 'village', name: 'カンパネ村' }, { prefix: 'forest', name: 'ざわめきの森' },
   { prefix: 'mine', name: '沈んだ鉱山' }, { prefix: 'cliff', name: '風哭きの断崖' },
-  { prefix: 'city', name: '水底の旧都' },
+  { prefix: 'city', name: '水底の旧都' }, { prefix: 'tower', name: '大鐘楼' },
 ];
 const SPELL_ORDER: Spell[] = ['echo', 'quake', 'silence'];
 interface Person { npc: story.Npc; x: number; y: number; g: Phaser.GameObjects.Graphics }
@@ -135,6 +139,7 @@ export class StageScene extends Phaser.Scene {
     this.controls = this.registry.get('controls');
     this.hud = this.scene.get('hud') as HudScene;
     this.hud.showBoss();
+    this.hud.quiet = area.id === 'epilogue';
     this.physics.world.resume();
     this.grid = new Grid(area.cols, area.rows);
     area.build(this.grid);
@@ -174,6 +179,9 @@ export class StageScene extends Phaser.Scene {
       g.fillStyle(0x16242c).fillRect(p.x - 15, p.y - 33, 30, 11).fillStyle(0xf0e2c4).fillRect(p.x - 13, p.y - 31, 12, 7).fillRect(p.x + 1, p.y - 31, 12, 7);
     }
     this.makeDarkness();
+    // 画面が揺れたとき、エリアの外が見えないようにふちどる
+    const rim = this.add.graphics().setDepth(5).fillStyle(THEMES[area.theme()].deep);
+    rim.fillRect(-60, -60, 60, this.worldH + 120).fillRect(this.worldW, -60, 60, this.worldH + 120).fillRect(-60, this.worldH, this.worldW + 120, 60);
     this.physics.world.setBounds(0, -400, this.worldW, this.worldH + 1000);
 
     this.makeSigns();
@@ -194,7 +202,11 @@ export class StageScene extends Phaser.Scene {
 
     this.makeParticles();
     const peaceful = area.id === 'village' && has('olga');
-    this.enemies = peaceful || (area.boss && has(area.boss.flag)) ? [] : area.enemies.map((e) => this.makeEnemy(e.kind, toPx(e)));
+    this.enemies = peaceful || (area.boss && has(area.boss.flag)) ? [] : area.enemies.map((e) => {
+      const foe = this.makeEnemy(e.kind, toPx(e));
+      if (e.elite) foe.strengthen();
+      return foe;
+    });
     if (this.boss instanceof Choir) this.enemies.push(...this.boss.singers);
     this.player = new Player(this, this.spawn.x, this.spawn.y);
     this.safe = { x: this.spawn.x, y: this.spawn.y };
@@ -221,6 +233,7 @@ export class StageScene extends Phaser.Scene {
     this.nono = this.add.graphics().setDepth(43);
     this.nonoAt = { x: this.spawn.x - 30, y: this.spawn.y - 60 };
     this.refreshPeople();
+    this.playMusic();
 
     this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE).fadeIn(400, 16, 32, 43);
     this.cam.look = this.player.facing * 60;
@@ -252,6 +265,7 @@ export class StageScene extends Phaser.Scene {
       return golem;
     }
     if (kind === 'soldier') return new Soldier(this, this.grid, at);
+    if (kind === 'knight') return new Knight(this, this.grid, at);
     if (kind === 'mirror') return new Mirror(this, this.grid, at);
     if (kind === 'serpent') return new Serpent(this, this.grid, at, this.pools.find((q) => q.spans(at.x))!);
     if (kind === 'sprite') return new Sprite(this, this.grid, at);
@@ -261,8 +275,9 @@ export class StageScene extends Phaser.Scene {
       return foe;
     }
     const boss: Boss = kind === 'stag' ? new Stag(this, this.grid, at) : kind === 'forge' ? new Forge(this, this.grid, at)
-      : kind === 'choir' ? new Choir(this, this.grid, at) : new Sylphe(this, this.grid, at);
-    if (boss instanceof Sylphe || boss instanceof Choir) boss.onShot = (s) => this.shots.push(s);
+      : kind === 'choir' ? new Choir(this, this.grid, at) : kind === 'olga' ? new Olga(this, this.grid, at)
+      : kind === 'greatbell' ? new GreatBell(this, this.grid, at) : new Sylphe(this, this.grid, at);
+    boss.onShot = (s) => this.shots.push(s);
     boss.onSlam = (strong) => {
       sound.slam();
       this.shake(strong ? 320 : 200, strong ? 0.009 : 0.006);
@@ -270,7 +285,7 @@ export class StageScene extends Phaser.Scene {
     };
     boss.onWave = (x, dir) => this.waves.push(kind === 'sylphe' || kind === 'choir'
       ? { x: x + dir * 40, y: at.y, dir, left: this.worldW, wind: true }
-      : { x: x + dir * 40, y: boss.feet, dir, left: kind === 'stag' ? 620 : 340 });
+      : { x: x + dir * 40, y: kind === 'stag' || kind === 'forge' ? boss.feet : at.y, dir, left: kind === 'stag' ? 620 : kind === 'forge' ? 340 : kind === 'olga' ? 460 : 640 });
     boss.onRain = (xs) => {
       this.shake(500, 0.004);
       xs.forEach((x) => this.rocks.push(new Rock(this, x, 2 * TILE, true)));
@@ -312,9 +327,17 @@ export class StageScene extends Phaser.Scene {
         return;
       }
       if (phase === 'charge') {
-        if (!has('hint:hush')) { setFlag('hint:hush'); this.hud.toast('合唱が来る! 「静寂」で止めろ!'); }
+        const hint = kind === 'choir' ? 'hint:hush' : `hint:hush:${kind}`;
+        if (!has(hint)) { setFlag(hint); this.hud.toast(kind === 'choir' ? '合唱が来る! 「静寂」で止めろ!' : '大技が来る! 「静寂」で止めろ!'); }
         return;
       }
+      if (phase === 'sea') {
+        if (!has('hint:sea')) { setFlag('hint:sea'); this.hud.toast('床に霧が広がる! 足場か輪へ!'); }
+        return;
+      }
+      if (phase === 'yank') { this.shake(180, 0.005); this.hud.toast('引き下ろした! 今だ!'); return; }
+      if (phase === 'olga') { this.hud.say(story.BOSS5_RAGE); return; }
+      if (phase === 'bell') { sound.bell(98, 4, 0.7); this.shake(500, 0.006); this.mist.explode(40, boss.x, boss.y); this.hud.say(story.BOSS6_RAGE); return; }
       if (phase === 'fake') { this.hud.toast('まぼろしだ!'); return; }
       if (phase === 'found') { this.shake(180, 0.004); this.hud.toast('本物を見つけた!'); return; }
       if (phase === 'grief') { sound.choir(); this.hud.say(story.BOSS4_RAGE); return; }
@@ -329,8 +352,11 @@ export class StageScene extends Phaser.Scene {
   }
 
   private refreshPeople() {
+    this.setPeople(story.npcsIn(this.area.id));
+  }
+  private setPeople(list: story.Npc[]) {
     this.people.forEach((p) => p.g.destroy());
-    this.people = story.npcsIn(this.area.id).map((npc) => {
+    this.people = list.map((npc) => {
       const p = toPx(npc);
       return { npc, ...p, g: this.add.graphics(p).setDepth(17) };
     });
@@ -417,7 +443,24 @@ export class StageScene extends Phaser.Scene {
 
   // --- 物語と移動 ---
 
+  private playMusic() {
+    const { id, boss } = this.area;
+    if (boss && this.boss?.alive) {
+      if (this.boss.awake) music.play(id === 'arena6' ? 'last' : 'boss', 5);
+      else music.play('tower', 1);
+      return;
+    }
+    if (id === 'epilogue') { music.play('ending', 4); return; }
+    if (id === 'village') { music.play('village', has('ch1') ? 4 : has('sword') ? 2 : 1); return; }
+    const region = id.startsWith('arena') ? ['forest', 'forest', 'mine', 'cliff', 'city', 'tower', 'tower'][Number(id.slice(5)) || 1] : id.replace(/\d/, '');
+    const bells = Object.values(AREAS).filter((a) => a.id.startsWith(region)).flatMap((a) => a.bells);
+    const rung = bells.filter((b) => has(`bell:${b.id}`)).length;
+    // 小鐘を鳴らすほど、楽器が増えていく
+    music.play(region as Mood, 2 + Math.ceil((3 * rung) / bells.length));
+  }
+
   private arrive() {
+    if (this.area.id === 'epilogue') { this.epilogue(); return; }
     if (this.area.id === 'village' && !has('intro')) {
       this.hud.say(story.INTRO, () => { setFlag('intro'); this.hud.banner(this.area.name); });
       return;
@@ -447,7 +490,7 @@ export class StageScene extends Phaser.Scene {
     if (this.boss?.alive && !this.boss.awake && col > this.area.boss!.wakeAt) {
       this.gates.find((g) => g.id === 'arena')?.set(false);
       sound.gate();
-      const begin = () => { setFlag(`intro:${this.area.id}`); sound.roar(); this.shake(500, 0.004); this.boss?.wake(); };
+      const begin = () => { setFlag(`intro:${this.area.id}`); sound.roar(); this.shake(500, 0.004); this.boss?.wake(); this.playMusic(); };
       if (has(`intro:${this.area.id}`)) begin();
       else this.hud.say(this.area.boss!.intro, begin);
       return;
@@ -603,7 +646,7 @@ export class StageScene extends Phaser.Scene {
 
   private offerLevelUp() {
     const p = this.player;
-    if (this.hud.busy || p.dead || !p.onGround || freePoints() <= 0 || this.boss) return;
+    if (this.hud.busy || p.dead || !p.onGround || freePoints() <= 0 || (this.boss && this.boss.awake)) return;
     if (this.enemies.some((e) => e.alive && Math.abs(e.x - p.x) < 240 && Math.abs(e.y - p.feet) < 160)) return;
     const pick = (stat: 'life' | 'sword' | 'magic') => () => {
       state.stats[stat]++;
@@ -673,8 +716,9 @@ export class StageScene extends Phaser.Scene {
     this.mist.explode(e.isBoss ? 60 : 16, e.x, e.y);
     if (e.isBoss) { this.finishBoss(e); return; }
     sound.burst();
-    this.popText(e.x, e.y - 52, `経験 +${e.xp}`, false, '#a8e6dd');
-    gainXp(e.xp);
+    const xp = Math.round(e.xp * e.bonus);
+    this.popText(e.x, e.y - 52, `経験 +${xp}`, false, '#a8e6dd');
+    gainXp(xp);
     if (state.hp < maxHp() && Math.random() < 0.35) this.drops.push({ x: e.x, y: e.y, vy: -240, life: 9000 });
     this.spill(e.x, e.y, e.gold);
   }
@@ -692,10 +736,12 @@ export class StageScene extends Phaser.Scene {
     this.player.body.setVelocityX(0);
     gainXp(e.xp);
     refill();
-    state.respawn = { area: 'village', x: 38.5 * TILE, y: 15 * TILE };
-    state.gold += this.area.id === 'arena' ? 60 : this.area.id === 'arena2' ? 120 : this.area.id === 'arena3' ? 200 : 300;
+    const { flag, end, next, gold } = this.area.boss!;
+    state.respawn = next ? { area: next.area, ...toPx(next.at) } : { area: 'village', x: 38.5 * TILE, y: 15 * TILE };
+    state.gold += gold;
+    music.play(this.area.id === 'arena6' ? 'ending' : 'village', 1);
     this.rocks.forEach((r) => r.remove());
-    const { flag, end } = this.area.boss!;
+    if (flag === 'boss6') { save(); this.time.delayedCall(1800, () => this.farewell()); return; }
     setFlag(flag);
     this.time.delayedCall(1500, () => {
       sound.treasure();
@@ -706,8 +752,75 @@ export class StageScene extends Phaser.Scene {
         k.g.x = k.x;
         this.mist.explode(12, k.x, k.y - 24);
       });
-      this.hud.say(end, () => { this.leaving = false; this.go(state.respawn, 900); });
+      this.hud.say(end, () => {
+        if (flag === 'boss5') setFlag('met:bell');
+        this.leaving = false; this.go(state.respawn, 900); });
     });
+  }
+
+  // --- 結末 ---
+
+  /** 大鐘を砕いたあと。集めた遺声の数で、結末が分かれる */
+  private farewell() {
+    const echo = voices() >= VOICE_TOTAL;
+    this.setPeople(story.TOP_PEOPLE);
+    this.people.forEach((k, i) => {
+      k.x = Phaser.Math.Clamp(this.player.x + (i ? -130 : 170), 2 * TILE, this.worldW - 2 * TILE);
+      k.g.x = k.x;
+    });
+    this.registry.set('ending', echo ? 'echo' : 'quiet');
+    const leave = () => {
+      setFlag(echo ? 'end:echo' : 'end:quiet');
+      this.leaving = false;
+      this.go({ area: 'epilogue', ...toPx({ x: 39, row: 15 }) }, 1600);
+    };
+    this.hud.say(story.BOSS6_END, () => {
+      if (!echo) { this.hud.say(story.QUIET_END, leave); return; }
+      this.hud.say(story.ECHO_END.slice(0, 5), () => {
+        sound.bell(196, 6, 0.8);
+        this.ripple(this.player.x, this.player.feet - 40, 900, 2200);
+        this.release(this.player.x, this.player.feet - 40, 100);
+        this.time.delayedCall(2600, () => this.hud.say(story.ECHO_END.slice(5), leave));
+      });
+    });
+  }
+
+  /** 解き放たれた声の光が、空へ昇っていく */
+  private release(x: number, y: number, n: number) {
+    for (let i = 0; i < n; i++) {
+      const dot = this.add.circle(x + (Math.random() - 0.5) * 60, y, 3 + Math.random() * 3, i % 3 ? 0xffd872 : 0xfff3cf).setDepth(44).setAlpha(0);
+      this.tweens.add({ targets: dot, alpha: { from: 0.95, to: 0 }, delay: i * 26, duration: 3600, ease: 'Quad.in', onComplete: () => dot.destroy() });
+      this.tweens.add({ targets: dot, x: x + (Math.random() - 0.5) * 1100, y: y - 260 - Math.random() * 320, delay: i * 26, duration: 3600, ease: 'Sine.out' });
+    }
+  }
+
+  private epilogue() {
+    const echo = this.registry.get('ending') === 'echo';
+    this.leaving = true;
+    this.setPeople(story.morningPeople(echo));
+    const curtain = () => this.hud.choose({
+      title: echo ? '結末「残響」' : '結末「静かな朝」',
+      body: `時間 ${playTime()}  Lv ${state.level}  倒した敵 ${state.defeated}\n遺声 ${voices()} / ${VOICE_TOTAL}\n\n${echo ? '100人の声は、国じゅうに届いた。\n最後まで遊んでくれて、ありがとう。' : '遺声を16個すべて集めて大鐘に挑むと、\nもうひとつの結末に届きます。'}`,
+      options: [
+        { label: '決戦の前に戻る', note: '大鐘と戦う前の村から、旅を続けます', act: () => { this.leaving = false; this.go({ ...state.respawn }, 900); } },
+        { label: 'タイトルへ', act: () => this.hud.toTitle() },
+      ],
+    });
+    this.time.delayedCall(1600, () => this.hud.say(echo ? story.EPILOGUE_ECHO : story.EPILOGUE_QUIET, () => {
+      const bell = this.bells[0];
+      bell?.ring();
+      sound.bell(196, 6, 0.7);
+      if (bell) this.ripple(bell.x, bell.y - 56, 620, 2200);
+      if (echo) {
+        const nona = this.people.find((k) => k.npc.name === 'ノーナ');
+        if (nona) {
+          this.release(nona.x, nona.y - 30, 40);
+          this.people = this.people.filter((k) => k !== nona);
+          nona.g.destroy();
+        }
+      }
+      this.time.delayedCall(3800, curtain);
+    }));
   }
 
   /** 前方の、鳴らせる鐘か敵をねらう。何もなければまっすぐ飛ぶ */
@@ -752,6 +865,7 @@ export class StageScene extends Phaser.Scene {
     };
     const { boss } = this;
     if (boss instanceof Sylphe && boss.open) consider({ x: boss.perch.x, y: boss.perch.feet - 26, foe: boss }, 0.4, 1);
+    if (boss?.catchable) consider({ x: boss.x, y: boss.y, foe: boss }, 0.4, 1);
     this.rings.forEach((r) => consider({ ...r, ring: true }, 0.55, 2.2));
     this.enemies.filter((e) => e.alive && !e.isBoss).forEach((e) => consider({ x: e.x, y: e.y, foe: e }, 1, 0));
     return best;
@@ -765,8 +879,13 @@ export class StageScene extends Phaser.Scene {
       return;
     }
     sound.chain();
-    if (c.ring || c.foe === this.boss) {
+    if (c.ring || (c.foe === this.boss && this.boss instanceof Sylphe)) {
       p.startHook(c.x, c.y, !c.ring);
+      return;
+    }
+    if (c.foe === this.boss && this.boss?.catchable) {
+      this.link = { x: c.x, y: c.y, time: 260 };
+      this.boss.yank();
       return;
     }
     const e = c.foe!, dx = p.x - e.x, dy = p.feet - 24 - e.y;
@@ -812,14 +931,14 @@ export class StageScene extends Phaser.Scene {
     this.ripple(p.x, p.feet - 24, 620, 700);
     this.silent = SILENCE.ms;
     this.enemies.filter((e) => e.alive && !e.isBoss).forEach((e) => { e.body.moves = false; });
-    if (!(this.boss instanceof Choir) || !this.boss.awake) return;
+    if (!this.boss?.awake) return;
     if (this.boss.hush()) {
       // 合唱が止まれば、飛んでいる音も消える
       this.shots = [];
       this.waves = [];
       this.freeze(120);
-      this.hud.toast('合唱が止まった! 口の動いている者を探せ!');
-    } else this.hud.toast('まだ歌っていない。力をためたときに使おう');
+      this.hud.toast(this.boss.hushText);
+    } else if (this.boss instanceof Choir) this.hud.toast('まだ歌っていない。力をためたときに使おう');
   }
 
   private holdStill(dt: number) {
@@ -1076,6 +1195,7 @@ export class StageScene extends Phaser.Scene {
     refill();
     state.respawn = { area: this.area.id, x: b.x, y: b.y };
     setFlag(`bell:${b.id}`);
+    this.playMusic();
     if (finale) this.finale();
     else this.hud.toast(first ? '小鐘が鳴った(回復・記録)' : '回復・記録した');
   }
@@ -1098,7 +1218,7 @@ export class StageScene extends Phaser.Scene {
       title,
       body: `時間 ${playTime()}  Lv ${state.level}\n倒した敵 ${state.defeated}  遺声 ${voices()} / ${voiceMax}`,
       options: [
-        { label: '村を歩く', note: has('ch4') ? '大鐘楼への道は、次の章で開きます' : has('ch3') ? '二段ジャンプと鎖で、前の土地の宝にも届きます' : has('ch2') ? '震波で、森の奥のひびも割れます' : 'ミレの店が開きました。鉱山は村の西です', act: () => {} },
+        { label: '村を歩く', note: has('ch4') ? '村の馬車で、王都の大鐘楼へ向かえます' : has('ch3') ? '二段ジャンプと鎖で、前の土地の宝にも届きます' : has('ch2') ? '震波で、森の奥のひびも割れます' : 'ミレの店が開きました。鉱山は村の西です', act: () => {} },
         { label: 'タイトルへ', act: () => this.hud.toTitle() },
       ],
     });
@@ -1261,7 +1381,7 @@ export class StageScene extends Phaser.Scene {
     this.crumbles.forEach((c) => c.draw(this.clock));
     const { aimed, player: p } = this;
     this.rings.forEach((r) => drawRing(g, r.x, r.y, this.clock, has('chain'), !!aimed?.ring && aimed.x === r.x && aimed.y === r.y));
-    if (aimed?.foe && !aimed.foe.isBoss) g.lineStyle(2.5, 0xffd872, 0.55).strokeCircle(aimed.x, aimed.y, 25 + Math.sin(this.clock / 110) * 3);
+    if (aimed?.foe && !(aimed.foe instanceof Sylphe)) g.lineStyle(2.5, 0xffd872, 0.55).strokeCircle(aimed.x, aimed.y, 25 + Math.sin(this.clock / 110) * 3);
     const end = p.hook ?? this.link;
     if (end) drawChain(g, p.x + p.facing * 10, p.feet - 30, end.x, end.y);
     if (this.winds.length) {
@@ -1328,6 +1448,7 @@ export class StageScene extends Phaser.Scene {
 
   private drawNono(dt: number) {
     const g = this.nono.clear();
+    if (this.area.id === 'epilogue') return;
     if (!has('sword')) {
       // 炉のそばに置かれた剣
       if (this.area.id !== 'village') return;
@@ -1369,7 +1490,10 @@ export class StageScene extends Phaser.Scene {
     for (const s of this.shots) {
       const d = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / d, uy = s.vy / d;
       const at = (al: number, si: number) => ({ x: s.x + ux * al - uy * si, y: s.y + uy * al + ux * si });
-      if (s.kind === 'note') {
+      if (s.kind === 'toll') {
+        const r = 9 + Math.sin(this.clock / 60) * 1.5;
+        g.fillStyle(0xffd872, 0.28).fillCircle(s.x, s.y, 17).lineStyle(8, 0x16242c).strokeCircle(s.x, s.y, r).lineStyle(4.5, 0xffc04a).strokeCircle(s.x, s.y, r).fillStyle(0xfff3cf).fillCircle(s.x, s.y, 3.4);
+      } else if (s.kind === 'note') {
         const y = s.y + Math.sin(this.clock / 90 + s.vx) * 2;
         g.fillStyle(0xffc4da, 0.3).fillCircle(s.x, y, 15);
         g.fillStyle(0x16242c).fillEllipse(s.x - 2, y + 4, 17, 13).fillRect(s.x + 2, y - 17, 7, 21).fillTriangle(s.x + 5, y - 18, s.x + 17, y - 9, s.x + 5, y - 7);

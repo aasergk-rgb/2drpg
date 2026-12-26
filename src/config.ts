@@ -204,3 +204,28 @@ export const CHOIR = {
   pillarMs: 850,
   pillarOnMs: 620,
 };
+
+/** 終章の強い敵。既出の敵に金色の光をまとわせる */
+export const ELITE = { hp: 1.7, xp: 1.7, gold: 1.6 };
+
+export const KNIGHT = {
+  width: 34, height: 56, hp: 150, xp: 72, gold: 26, sight: 400, walk: 46, gravity: 1300, reach: 66,
+  raiseMs: 460, aimMs: 640, dash: 400, dashMs: 560, restMs: 1150, staggerMs: 1500,
+};
+
+export const OLGA = {
+  width: 34, height: 62, hp: 2500, xp: 700, gravity: 1700,
+  /** 構えている間に受ける割合 */
+  guard: 0.3,
+  reach: 68, aimMs: 560, dash: 660, dashMs: 400, restMs: 1050,
+  /** 浮かぶ高さ。鎖が届く */
+  altitude: 175,
+  chargeMs: 3000, stunMs: 2600,
+};
+
+export const GREAT_BELL = {
+  width: 116, height: 124, hp: 2300, xp: 900, altitude: 300,
+  downMs: 2700, chargeMs: 3200, swingMs: 2100,
+  /** 床を霧が覆う前の予兆と、覆っている時間 */
+  seaMs: 1500, seaOnMs: 2100,
+};

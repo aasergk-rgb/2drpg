@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { CHOIR, TILE } from './config';
-import { type Blow, Boss, Enemy, INK, type Shot, type Target } from './enemy';
+import { type Blow, Boss, Enemy, INK, type Target } from './enemy';
 import { sound } from './sound';
 
 type Mode = 'sleep' | 'gather' | 'notes' | 'pillars' | 'charge' | 'shout' | 'reveal';
@@ -35,7 +35,6 @@ export class Singer extends Enemy {
  */
 export class Choir extends Boss {
   readonly xp = CHOIR.xp;
-  onShot?: (s: Shot) => void;
   readonly singers: Singer[] = [];
   private mode: Mode = 'sleep';
   private turn = 0;
@@ -73,6 +72,7 @@ export class Choir extends Boss {
   get awake() { return this.mode !== 'sleep'; }
   get harmful() { return false; }
   get guardText() { return 'とどかない'; }
+  get hushText() { return '合唱が止まった! 口の動いている者を探せ!'; }
   /** 合唱の力をためている途中か */
   get charging() { return this.alive && this.mode === 'charge'; }
 

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { SYLPHE, TILE } from './config';
-import { type Blow, Boss, INK, type Shot, type Target } from './enemy';
+import { type Blow, Boss, INK, type Target } from './enemy';
 import { sound } from './sound';
 
 type Mode = 'sleep' | 'soar' | 'fan' | 'line' | 'dive' | 'rise' | 'whirl' | 'tired' | 'held' | 'shake';
@@ -12,7 +12,6 @@ type Mode = 'sleep' | 'soar' | 'fan' | 'line' | 'dive' | 'rise' | 'whirl' | 'tir
  */
 export class Sylphe extends Boss {
   readonly xp = SYLPHE.xp;
-  onShot?: (s: Shot) => void;
   private mode: Mode = 'sleep';
   private turn = 0;
   private raged = false;

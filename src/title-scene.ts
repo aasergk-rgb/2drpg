@@ -4,6 +4,7 @@ import { Bell } from './bell';
 import { RENDER_SCALE, VIEW_H, VIEW_W } from './config';
 import type { Controls } from './controls';
 import { clearBaked, drawBackground } from './level';
+import { music } from './music';
 import { sound } from './sound';
 import { hasSave, loadGame, newGame, savedFlag, state } from './state';
 import { INK, label } from './ui';
@@ -23,6 +24,7 @@ export class TitleScene extends Phaser.Scene {
     this.controls.takePressed();
     this.controls.releaseTouches();
     this.leaving = false;
+    music.play('title', 4);
     this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE).fadeIn(600, 16, 32, 43);
     clearBaked(this);
     drawBackground(this, new Grid(40, 20), THEMES.forest);
@@ -33,7 +35,7 @@ export class TitleScene extends Phaser.Scene {
     this.bell = new Bell(this, VIEW_W / 2, VIEW_H - 62 + 100, true);
 
     label(this, VIEW_W / 2, 116, '残響の剣', 74, '#ffe3a0').setScrollFactor(0).setStroke('#16242c', 12);
-    label(this, VIEW_W / 2, 176, savedFlag('ch3') ? '第4章 水底の旧都' : savedFlag('ch2') ? '第3章 風哭きの断崖' : savedFlag('ch1') ? '第2章 沈んだ鉱山' : '第1章 ざわめきの森', 20).setScrollFactor(0);
+    label(this, VIEW_W / 2, 176, savedFlag('end:echo') ? '★ 結末「残響」に届いた' : savedFlag('end:quiet') ? '☆ 結末「静かな朝」を見届けた' : savedFlag('ch4') ? '終章 大鐘楼' : savedFlag('ch3') ? '第4章 水底の旧都' : savedFlag('ch2') ? '第3章 風哭きの断崖' : savedFlag('ch1') ? '第2章 沈んだ鉱山' : '第1章 ざわめきの森', 20).setScrollFactor(0);
     const start = () => { newGame(); this.leave(); };
     this.items = hasSave()
       ? [{ text: 'つづきから', act: () => { loadGame(); this.leave(); } }, { text: 'はじめから', act: () => this.confirmNew(start) }]

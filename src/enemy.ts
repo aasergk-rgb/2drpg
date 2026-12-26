@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { Grid } from './areas';
+import { ELITE } from './config';
 
 export const INK = 0x16242c;
 
@@ -7,7 +8,7 @@ export interface Target { x: number; feet: number; dead: boolean }
 export interface Blow { kind: 'sword' | 'echo' | 'quake' | 'blast' | 'chain'; damage: number; knockX: number; knockY: number; dir: number }
 
 /** 敵が放つ羽や矢。剣で払える */
-export interface Shot { x: number; y: number; vx: number; vy: number; left: number; kind: 'feather' | 'arrow' | 'note' }
+export interface Shot { x: number; y: number; vx: number; vy: number; left: number; kind: 'feather' | 'arrow' | 'note' | 'toll' }
 
 /** 敵に共通する、体力・のけぞり・体力バーの扱い */
 export abstract class Enemy {
@@ -15,6 +16,8 @@ export abstract class Enemy {
   readonly body: Phaser.Physics.Arcade.Body;
   abstract readonly xp: number;
   gold = 3;
+  /** 強い個体なら、経験値がこの倍になる */
+  bonus = 1;
   hp: number;
   alive = true;
   protected g: Phaser.GameObjects.Graphics;
@@ -39,6 +42,11 @@ export abstract class Enemy {
   get x() { return this.box.x; }
   get y() { return this.box.y; }
   get feet() { return this.box.y + this.h / 2; }
+  strengthen() {
+    this.maxHp = this.hp = Math.round(this.maxHp * ELITE.hp);
+    this.gold = Math.round(this.gold * ELITE.gold);
+    this.bonus = ELITE.xp;
+  }
   /** 触れると傷つく状態か */
   get harmful() { return this.alive; }
   get isBoss() { return false; }
@@ -86,6 +94,10 @@ export abstract class Enemy {
     if (!this.alive) return;
     this.g.clear();
     this.paint();
+    if (this.bonus > 1) {
+      const p = Math.sin(this.clock / 190);
+      this.g.lineStyle(2.5, 0xffd872, 0.5 + p * 0.25).strokeEllipse(0, -this.h / 2, this.w + 26 + p * 3, this.h + 22 + p * 3);
+    }
     if (this.showHp > 0 && !this.isBoss) {
       const y = -this.h - 26;
       this.g.fillStyle(INK).fillRect(-19, y, 38, 6);
@@ -120,7 +132,14 @@ export abstract class Boss extends Enemy {
   onRain?: (xs: number[]) => void;
   /** 戦いの局面が変わったときに、ステージへ知らせる */
   onPhase?: (name: string) => void;
+  onShot?: (s: Shot) => void;
   get isBoss() { return true; }
+  /** 共鳴鎖で引き下ろせるか */
+  get catchable() { return false; }
+  yank() {}
+  /** 静寂を受けたとき。大技を止められたら true */
+  hush() { return false; }
+  get hushText() { return ''; }
   abstract get awake(): boolean;
   abstract wake(): void;
   get ratio() { return Math.max(0, this.hp / this.maxHp); }

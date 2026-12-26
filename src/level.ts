@@ -181,6 +181,15 @@ function drawDecor(g: Phaser.GameObjects.Graphics, area: AreaDef, grid: Grid, th
       g.fillStyle(0x9a6a44).fillPoints([{ x: x - 40, y: y - 26 }, { x: x + 56, y: y - 26 }, { x: x + 42, y: y - 3 }, { x: x - 28, y: y - 3 }], true);
       g.fillStyle(0xc08a5a).fillRect(x - 39, y - 25, 94, 5);
       g.lineStyle(7, INK).lineBetween(x + 6, y - 34, x + 40, y - 78).lineStyle(3.5, 0xc99746).lineBetween(x + 6, y - 34, x + 40, y - 78);
+    } else if (d.kind === 'wagon') {
+      // 幌馬車
+      box(-52, -34, 100, 18, 0x9a6a44);
+      g.fillStyle(INK).fillPoints([{ x: x - 52, y: y - 33 }, { x: x - 46, y: y - 82 }, { x: x - 22, y: y - 98 }, { x: x + 20, y: y - 98 }, { x: x + 42, y: y - 82 }, { x: x + 48, y: y - 33 }], true);
+      g.fillStyle(0xe6d8bc).fillPoints([{ x: x - 47, y: y - 37 }, { x: x - 42, y: y - 79 }, { x: x - 20, y: y - 93 }, { x: x + 18, y: y - 93 }, { x: x + 38, y: y - 79 }, { x: x + 43, y: y - 37 }], true);
+      for (const rx of [-22, 18]) g.fillStyle(0xc9b48e).fillRect(x + rx, y - 92, 4, 55);
+      for (const wx of [-32, 30]) {
+        g.fillStyle(INK).fillCircle(x + wx, y - 17, 18).fillStyle(0xc08a5a).fillCircle(x + wx, y - 17, 14).fillStyle(INK).fillCircle(x + wx, y - 17, 10).lineStyle(4, 0xc08a5a).lineBetween(x + wx - 11, y - 17, x + wx + 11, y - 17).lineBetween(x + wx, y - 28, x + wx, y - 6);
+      }
     } else if (d.kind === 'nest') {
       for (let i = 0; i < 26; i++) {
         const dx = -130 + rand(i) * 260, w = 70 + rand(i + 7) * 60, up = 6 + rand(i + 3) * 34, tilt = (rand(i + 11) - 0.5) * 26;
@@ -230,7 +239,7 @@ export function drawTerrain(scene: Phaser.Scene, area: AreaDef, grid: Grid, them
 
   each((x, y, px, py) => {
     if (!cave[y][x]) return;
-    g.fillStyle(Phaser.Display.Color.IntegerToColor(theme.deep).darken(theme.dark ? 10 : theme.peaks || theme.ruins ? 16 : 32).color).fillRect(px, py, TILE, TILE);
+    g.fillStyle(Phaser.Display.Color.IntegerToColor(theme.deep).darken(theme.dark ? 10 : theme.peaks || theme.ruins || theme.tower ? 16 : 32).color).fillRect(px, py, TILE, TILE);
     if (rand(x * 7 + y * 31) > 0.72) g.fillStyle(theme.dark ? theme.soil : theme.deep, theme.dark ? 0.45 : 0.8).fillRoundedRect(px + 4, py + 9, 20, 11, 4);
   });
   drawDecor(g, area, grid, theme);
@@ -296,7 +305,7 @@ export function drawTerrain(scene: Phaser.Scene, area: AreaDef, grid: Grid, them
 export function drawBackground(scene: Phaser.Scene, grid: Grid, theme: Theme) {
   const worldW = grid.cols * TILE, tall = grid.rows * TILE - 640;
   const sky = scene.add.graphics().setScrollFactor(0).setDepth(-50);
-  sky.fillGradientStyle(theme.sky[0], theme.sky[0], theme.sky[1], theme.sky[1]).fillRect(0, 0, VIEW_W, VIEW_H);
+  sky.fillGradientStyle(theme.sky[0], theme.sky[0], theme.sky[1], theme.sky[1]).fillRect(-60, -60, VIEW_W + 120, VIEW_H + 120);
   sky.fillStyle(theme.sun, 0.16).fillCircle(690, 185, 105);
   sky.fillStyle(theme.sun, 0.9).fillCircle(690, 185, 48);
 
@@ -318,6 +327,36 @@ export function drawBackground(scene: Phaser.Scene, grid: Grid, theme: Theme) {
     { f: 0.25, color: theme.mid, base: 400, step: 86, size: 1.15, seed: 11 },
     { f: 0.5, color: theme.near, base: 450, step: 118, size: 1.12, seed: 47 },
   ];
+  if (theme.tower) {
+    // 塔の中。大きな歯車と、柱のあいだの高い窓
+    layers.forEach(({ f, color, seed }, n) => {
+      const g = scene.add.graphics().setScrollFactor(f, f).setDepth(-30 + n * 10);
+      const width = worldW * f + VIEW_W, height = Math.max(0, grid.rows * TILE - VIEW_H) * f + VIEW_H;
+      const tint = Phaser.Display.Color.IntegerToColor(color), pale = tint.clone().lighten(6).color, dim = tint.clone().darken(7).color;
+      if (n === 0) {
+        for (let i = 0; i * 190 < height + 150; i++) {
+          const x = 90 + rand(i + seed) * (width - 180), y = i * 190 + rand(i * 3) * 60, r = 70 + rand(i * 5 + seed) * 80, teeth = Math.round(r / 7);
+          g.fillStyle(color).fillCircle(x, y, r);
+          for (let k = 0; k < teeth; k++) { const a = (k / teeth) * Math.PI * 2; g.fillCircle(x + Math.cos(a) * r, y + Math.sin(a) * r, 11); }
+          g.fillStyle(dim).fillCircle(x, y, r * 0.72).fillStyle(color).fillCircle(x, y, r * 0.25);
+          for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI + i, c = Math.cos(a) * r * 0.75, s = Math.sin(a) * r * 0.75; g.lineStyle(13, color).lineBetween(x - c, y - s, x + c, y + s); }
+        }
+      } else {
+        for (let i = 0; i * 230 < width + 100; i++) {
+          const x = i * 230 + 30;
+          g.fillStyle(color).fillRect(x - 24, 0, 48, height).fillStyle(pale).fillRect(x - 17, 0, 7, height);
+          for (let k = 0; k * 330 < height; k++) {
+            const y = k * 330 + 40;
+            g.fillStyle(color).fillRect(x, y - 34, 230, 30).fillRect(x, y + 205, 230, 24).fillStyle(pale).fillRect(x, y - 34, 230, 6);
+            g.fillStyle(color).fillRect(x + 24, y - 4, 38, 210).fillRect(x + 168, y - 4, 40, 210).fillTriangle(x + 60, y - 6, x + 118, y - 6, x + 60, y + 50).fillTriangle(x + 170, y - 6, x + 112, y - 6, x + 170, y + 50);
+            g.fillStyle(dim).fillRect(x + 112, y, 6, 206).fillRect(x + 60, y + 96, 110, 5);
+          }
+        }
+      }
+      bake(g, width, height, 1);
+    });
+    return;
+  }
   if (theme.ruins) {
     layers.forEach(({ f, color, step, seed }, n) => {
       const g = scene.add.graphics().setScrollFactor(f, f * 0.6).setDepth(-30 + n * 10);

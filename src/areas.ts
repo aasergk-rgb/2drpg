@@ -35,13 +35,13 @@ export class Grid {
   at(px: number, py: number) { return this.cells[Math.floor(py / TILE)]?.[Math.floor(px / TILE)] ?? EMPTY; }
 }
 
-export type EnemyKind = 'slime' | 'bat' | 'boar' | 'stag' | 'skeleton' | 'bug' | 'golem' | 'forge' | 'harpy' | 'sprite' | 'archer' | 'sylphe' | 'soldier' | 'mirror' | 'serpent' | 'choir';
+export type EnemyKind = 'slime' | 'bat' | 'boar' | 'stag' | 'skeleton' | 'bug' | 'golem' | 'forge' | 'harpy' | 'sprite' | 'archer' | 'sylphe' | 'soldier' | 'mirror' | 'serpent' | 'choir' | 'knight' | 'olga' | 'greatbell';
 export interface Spot { x: number; row: number }
 export interface Exit { side: 'left' | 'right'; to: string; at: Spot }
 export interface Trigger { flag: string; from: number; to: number; minRow?: number; maxRow?: number; lines: Lines; when?: () => boolean }
-export type DecorKind = 'house' | 'workshop' | 'lamp' | 'trunk' | 'shrine' | 'fence' | 'minedoor' | 'beam' | 'lantern' | 'crystal' | 'furnace' | 'stairs' | 'flag' | 'nest' | 'pillar' | 'arch' | 'boat';
+export type DecorKind = 'house' | 'workshop' | 'lamp' | 'trunk' | 'shrine' | 'fence' | 'minedoor' | 'beam' | 'lantern' | 'crystal' | 'furnace' | 'stairs' | 'flag' | 'nest' | 'pillar' | 'arch' | 'boat' | 'wagon';
 export interface Rect { x0: number; x1: number; y0: number; y1: number }
-export interface BossDef { kind: EnemyKind; title: string; flag: string; intro: Lines; end: Lines; wakeAt: number }
+export interface BossDef { kind: EnemyKind; title: string; flag: string; intro: Lines; end: Lines; wakeAt: number; gold: number; /** 倒したあとに進む場所。なければ村へ戻る */ next?: { area: string; at: Spot } }
 
 export interface AreaDef {
   id: string;
@@ -52,7 +52,7 @@ export interface AreaDef {
   build: (g: Grid) => void;
   exits: Exit[];
   bells: (Spot & { id: string; name: string })[];
-  enemies: (Spot & { kind: EnemyKind })[];
+  enemies: (Spot & { kind: EnemyKind; /** 終章の強い個体 */ elite?: boolean })[];
   /** voice: で始まるものは遺声、heart: は体力の器、xp: は経験値 */
   items: (Spot & { id: string })[];
   gates: { id: string; x: number; top: number; bottom: number; fog?: boolean }[];
@@ -82,7 +82,7 @@ export interface AreaDef {
   decor: (Spot & { kind: DecorKind; tint?: number })[];
 }
 
-export type ThemeName = 'night' | 'dawn' | 'forest' | 'deep' | 'canopy' | 'dusk' | 'mine' | 'foundry' | 'forge' | 'cliff' | 'ridge' | 'storm' | 'sunken' | 'avenue' | 'sanctum';
+export type ThemeName = 'night' | 'dawn' | 'forest' | 'deep' | 'canopy' | 'dusk' | 'mine' | 'foundry' | 'forge' | 'cliff' | 'ridge' | 'storm' | 'sunken' | 'avenue' | 'sanctum' | 'capital' | 'belfry' | 'crown';
 export interface Theme {
   sky: [number, number]; sun: number; far: number; mid: number; near: number; fog: number;
   soil: number; deep: number; stone: number; grass: number; tip: number;
@@ -94,6 +94,8 @@ export interface Theme {
   peaks?: boolean;
   /** 背景を沈んだ都の家並みにする */
   ruins?: boolean;
+  /** 背景を塔の内側にする */
+  tower?: boolean;
 }
 export const THEMES: Record<ThemeName, Theme> = {
   night: { sky: [0x1c2f4a, 0x5d7f8f], sun: 0xe8eef0, far: 0x3f5c70, mid: 0x33505f, near: 0x263f4d, fog: 0.22, soil: 0x3b4650, deep: 0x2b353f, stone: 0x4c5963, grass: 0x4a7a6b, tip: 0x6b9c82 },
@@ -110,6 +112,9 @@ export const THEMES: Record<ThemeName, Theme> = {
   sunken: { sky: [0x1f5468, 0x9fd0c4], sun: 0xe9fbf0, far: 0x5f9aa2, mid: 0x46808c, near: 0x336773, fog: 0.16, soil: 0x5b7078, deep: 0x44565f, stone: 0x748b93, grass: 0x4f9a88, tip: 0x8ccdb0, ruins: true },
   avenue: { sky: [0x263a63, 0xa9b4d6], sun: 0xf0f0ff, far: 0x7286ae, mid: 0x586c96, near: 0x42547c, fog: 0.17, soil: 0x5f6680, deep: 0x474d64, stone: 0x7a829e, grass: 0x6a8aa0, tip: 0xa9c8d2, ruins: true },
   sanctum: { sky: [0x2a2446, 0x9c86a4], sun: 0xffe9c8, far: 0x6c5f86, mid: 0x54496e, near: 0x3f3658, fog: 0.13, soil: 0x5c556e, deep: 0x453f55, stone: 0x776f8c, grass: 0x7d7a96, tip: 0xc2b0b8, ruins: true },
+  capital: { sky: [0x2f2748, 0xe08a62], sun: 0xffe0b0, far: 0x86617a, mid: 0x664a68, near: 0x483654, fog: 0.14, soil: 0x6b5a68, deep: 0x4c404e, stone: 0x87748a, grass: 0x9a7d62, tip: 0xdcb888, ruins: true },
+  belfry: { sky: [0x4a3a66, 0xf0a878], sun: 0xffe6b8, far: 0x7a5a7c, mid: 0x5c4664, near: 0x423450, fog: 0, soil: 0x6a5d6e, deep: 0x4a4152, stone: 0x857690, grass: 0xa8844e, tip: 0xe8c77c, tower: true },
+  crown: { sky: [0x241f44, 0xc77a8e], sun: 0xfff0d8, far: 0x5f4c78, mid: 0x4a3c64, near: 0x382f50, fog: 0.2, soil: 0x5c5268, deep: 0x40394c, stone: 0x776b88, grass: 0xa8844e, tip: 0xe8c77c, ruins: true },
   dusk: { sky: [0x3a2f55, 0xd9826b], sun: 0xffd9a8, far: 0x6d5570, mid: 0x553f5c, near: 0x3a2d48, fog: 0.16, soil: 0x45394a, deep: 0x322a38, stone: 0x5a4b5e, grass: 0x6d8a52, tip: 0xa0b463 },
 };
 
@@ -126,7 +131,8 @@ const village: AreaDef = {
   exits: [{ side: 'right', to: 'forest1', at: { x: 2, row: 17 } }],
   doors: [
     { x: 4, row: 15, to: 'mine1', at: { x: 2, row: 18 }, label: '鉱山へ入る', when: () => has('ch1') },
-    { x: 78, row: 15, to: 'cliff1', at: { x: 3, row: 24 }, label: '断崖への石段を登る', when: () => has('ch2') }],
+    { x: 78, row: 15, to: 'cliff1', at: { x: 3, row: 24 }, label: '断崖への石段を登る', when: () => has('ch2') },
+    { x: 62, row: 15, to: 'tower1', at: { x: 4, row: 22 }, label: '馬車で王都へ向かう', when: () => has('ch4') }],
   bells: [{ id: 'village', name: 'カンパネ村', x: 44, row: 15 }],
   enemies: [{ kind: 'slime', x: 54, row: 15 }, { kind: 'slime', x: 63, row: 15 }, { kind: 'slime', x: 69, row: 15 }],
   gates: [{ id: 'fog:sword', x: 40, top: 0, bottom: 14, fog: true }, { id: 'fog:olga', x: 86, top: 0, bottom: 14, fog: true }],
@@ -138,7 +144,7 @@ const village: AreaDef = {
   ],
   decor: [
     { kind: 'minedoor', x: 4, row: 15 }, { kind: 'stairs', x: 78, row: 15 }, { kind: 'workshop', x: 11, row: 15 }, { kind: 'lamp', x: 18, row: 15 }, { kind: 'house', x: 30, row: 15, tint: 0xb5614c },
-    { kind: 'fence', x: 37, row: 15 }, { kind: 'house', x: 58, row: 15, tint: 0x5c8fb0 }, { kind: 'lamp', x: 51, row: 15 },
+    { kind: 'wagon', x: 62, row: 15 }, { kind: 'fence', x: 37, row: 15 }, { kind: 'house', x: 58, row: 15, tint: 0x5c8fb0 }, { kind: 'lamp', x: 51, row: 15 },
     { kind: 'house', x: 72, row: 15, tint: 0x7d8f58 }, { kind: 'fence', x: 81, row: 15 },
   ],
 };
@@ -299,7 +305,7 @@ const arena: AreaDef = {
   },
   exits: [{ side: 'left', to: 'forest3', at: { x: 53, row: 10 } }],
   enemies: [{ kind: 'stag', x: 26, row: 16 }],
-  boss: { kind: 'stag', title: '大鹿ヴォルン', flag: 'boss', intro: story.BOSS_INTRO, end: story.BOSS_END, wakeAt: 9 },
+  boss: { kind: 'stag', title: '大鹿ヴォルン', flag: 'boss', intro: story.BOSS_INTRO, end: story.BOSS_END, wakeAt: 9, gold: 60 },
 };
 
 // --- 第2章 沈んだ鉱山 ---
@@ -468,7 +474,7 @@ const arena2: AreaDef = {
   exits: [{ side: 'left', to: 'mine3', at: { x: 97, row: 17 } }],
   enemies: [{ kind: 'forge', x: 26, row: 16 }],
   decor: [{ kind: 'furnace', x: 9, row: 16 }, { kind: 'furnace', x: 27, row: 16 }, { kind: 'lantern', x: 4, row: 16 }, { kind: 'lantern', x: 18, row: 16 }, { kind: 'lantern', x: 32, row: 16 }],
-  boss: { kind: 'forge', title: '炉の巨人バルガ', flag: 'boss2', intro: story.BOSS2_INTRO, end: story.BOSS2_END, wakeAt: 9 },
+  boss: { kind: 'forge', title: '炉の巨人バルガ', flag: 'boss2', intro: story.BOSS2_INTRO, end: story.BOSS2_END, wakeAt: 9, gold: 120 },
 };
 
 // --- 第3章 風哭きの断崖 ---
@@ -613,7 +619,7 @@ const arena3: AreaDef = {
   exits: [{ side: 'left', to: 'cliff3', at: { x: 52, row: 12 } }],
   enemies: [{ kind: 'sylphe', x: 25, row: 16 }],
   decor: [{ kind: 'nest', x: 25, row: 16 }, { kind: 'flag', x: 5, row: 16, tint: 0x3fa09a }],
-  boss: { kind: 'sylphe', title: '嵐鳥シルフェ', flag: 'boss3', intro: story.BOSS3_INTRO, end: story.BOSS3_END, wakeAt: 9 },
+  boss: { kind: 'sylphe', title: '嵐鳥シルフェ', flag: 'boss3', intro: story.BOSS3_INTRO, end: story.BOSS3_END, wakeAt: 9, gold: 200 },
 };
 
 // --- 第4章 水底の旧都 ---
@@ -757,10 +763,163 @@ const arena4: AreaDef = {
   exits: [{ side: 'left', to: 'city3', at: { x: 97, row: 16 } }],
   enemies: [{ kind: 'choir', x: 18, row: 16 }],
   decor: [{ kind: 'pillar', x: 5, row: 16 }, { kind: 'pillar', x: 12, row: 16 }, { kind: 'pillar', x: 23, row: 16 }, { kind: 'pillar', x: 31, row: 16 }],
-  boss: { kind: 'choir', title: '声なき聖歌隊', flag: 'boss4', intro: story.BOSS4_INTRO, end: story.BOSS4_END, wakeAt: 9 },
+  boss: { kind: 'choir', title: '声なき聖歌隊', flag: 'boss4', intro: story.BOSS4_INTRO, end: story.BOSS4_END, wakeAt: 9, gold: 300 },
 };
 
-export const AREAS: Record<string, AreaDef> = { village, forest1, forest2, forest3, arena, mine1, mine2, mine3, arena2, cliff1, cliff2, cliff3, arena3, city1, city2, city3, arena4 };
+// --- 終章 大鐘楼 ---
+
+const tower1: AreaDef = {
+  ...none,
+  id: 'tower1', name: '王都カンパナ', theme: () => 'capital', cols: 130, rows: 30,
+  build(g) {
+    g.ground(0, 30, 22);
+    g.ground(54, 99, 18);
+    g.ledge(63, 66, 9);
+    // 城門。上の鐘を鳴らすと開く
+    g.fill(83, 87, 0, 13);
+    g.ground(107, 129, 18);
+  },
+  exits: [{ side: 'right', to: 'tower2', at: { x: 3, row: 58 } }],
+  doors: [{ x: 2, row: 22, to: 'village', at: { x: 62, row: 15 }, label: '馬車で村へ戻る', when: () => true }],
+  bells: [{ id: 't1a', name: '王都・馬車道', x: 7, row: 22 }, { id: 't1b', name: '王都・城門の前', x: 58, row: 18 }, { id: 't1c', name: '王都・大鐘楼のふもと', x: 122, row: 18 }],
+  enemies: [
+    { kind: 'knight', x: 23, row: 22 }, { kind: 'archer', x: 70, row: 18, elite: true }, { kind: 'knight', x: 76, row: 18 },
+    { kind: 'sprite', x: 95, row: 16, elite: true }, { kind: 'knight', x: 113, row: 18 },
+  ],
+  items: [{ id: 'gold:t1', x: 65, row: 9 }],
+  gates: [{ id: 'gate:t1', x: 85, top: 14, bottom: 17 }],
+  chimes: [{ x: 78, row: 10, gate: 'gate:t1' }],
+  crumbles: [{ x0: 34, x1: 36, row: 21 }, { x0: 40, x1: 42, row: 20 }],
+  rings: [{ x: 48, row: 14 }, { x: 60, row: 13 }],
+  winds: [{ x0: 92, x1: 112, y0: 6, y1: 17, x: -105, gust: true }],
+  triggers: [
+    { flag: 'hint:capital', from: 9, to: 13, lines: HINTS.capital },
+    { flag: 'hint:knight', from: 14, to: 18, lines: HINTS.knight },
+    { flag: 'hint:elite', from: 60, to: 64, minRow: 18, lines: HINTS.elite },
+    { flag: 'hint:tower', from: 118, to: 128, lines: HINTS.tower },
+  ],
+  decor: [
+    { kind: 'wagon', x: 2, row: 22 }, { kind: 'lamp', x: 11, row: 22 }, { kind: 'arch', x: 18, row: 22 }, { kind: 'pillar', x: 28, row: 22 }, { kind: 'lamp', x: 56, row: 18 }, { kind: 'pillar', x: 68, row: 18 },
+    { kind: 'lamp', x: 81, row: 18 }, { kind: 'pillar', x: 90, row: 18 }, { kind: 'pillar', x: 109, row: 18 }, { kind: 'arch', x: 125, row: 18 },
+  ],
+};
+
+/** 塔の外壁。左下から入り、右上へ抜ける */
+const towerShell = (g: Grid) => {
+  g.ground(0, 43, 58);
+  g.fill(0, 2, 0, 53);
+  g.fill(41, 43, 0, 5);
+  g.fill(41, 43, 10, 57);
+  g.fill(13, 43, 10, 11);
+};
+
+const tower2: AreaDef = {
+  ...none,
+  id: 'tower2', name: '大鐘楼・下層', theme: () => 'belfry', cols: 44, rows: 62,
+  build(g) {
+    towerShell(g);
+    g.fill(3, 30, 46, 47);
+    g.ledge(4, 7, 42);
+    g.ledge(8, 11, 38);
+    g.fill(13, 40, 34, 35);
+    g.fill(27, 28, 24, 30);
+    g.fill(3, 30, 22, 23);
+  },
+  exits: [{ side: 'left', to: 'tower1', at: { x: 127, row: 18 } }, { side: 'right', to: 'tower3', at: { x: 3, row: 58 } }],
+  bells: [{ id: 't2a', name: '大鐘楼・水車の間', x: 27, row: 46 }, { id: 't2b', name: '大鐘楼・中ほど', x: 23, row: 10 }],
+  enemies: [
+    { kind: 'knight', x: 22, row: 58 }, { kind: 'soldier', x: 9, row: 46, elite: true }, { kind: 'golem', x: 34, row: 34, elite: true }, { kind: 'harpy', x: 20, row: 29, elite: true },
+    { kind: 'knight', x: 22, row: 22 }, { kind: 'skeleton', x: 13, row: 22, elite: true }, { kind: 'mirror', x: 33, row: 10, elite: true },
+  ],
+  items: [{ id: 'gold:t2', x: 15, row: 34 }],
+  pools: [{ id: 't2', x0: 3, x1: 40, bottom: 58, high: 47, low: 57, full: false }, { id: 't2', x0: 0, x1: 2, bottom: 58, high: 54, low: 57, full: false }],
+  chimes: [{ x: 36, row: 54, gate: 'tide:t2' }],
+  vents: [{ x0: 14, x1: 19, y0: 36, y1: 45 }],
+  cracks: [{ id: 'crack:t2', x0: 27, x1: 28, y0: 31, y1: 33 }],
+  winds: [{ x0: 32, x1: 39, y0: 18, y1: 33, y: -330 }],
+  rings: [{ x: 8, row: 17 }, { x: 6, row: 12 }],
+  notes: [{ x: 38, row: 10, label: '鐘守の記録を読む', lines: story.NOTES.t2 }],
+  triggers: [{ flag: 'hint:climb', from: 4, to: 9, minRow: 58, lines: HINTS.climb }],
+  decor: [
+    { kind: 'lamp', x: 12, row: 58 }, { kind: 'pillar', x: 30, row: 58 }, { kind: 'lamp', x: 23, row: 46 }, { kind: 'pillar', x: 5, row: 46 }, { kind: 'lamp', x: 22, row: 34 }, { kind: 'pillar', x: 31, row: 34 },
+    { kind: 'lamp', x: 18, row: 22 }, { kind: 'pillar', x: 27, row: 22 }, { kind: 'lamp', x: 19, row: 10 }, { kind: 'arch', x: 29, row: 10 },
+  ],
+};
+
+const tower3: AreaDef = {
+  ...none,
+  id: 'tower3', name: '大鐘楼・上層', theme: () => 'belfry', cols: 44, rows: 62,
+  build(g) {
+    towerShell(g);
+    g.fill(14, 32, 58, 58, THORN);
+    g.fill(3, 30, 46, 47);
+    g.ledge(4, 7, 42);
+    g.ledge(9, 11, 38);
+    g.fill(14, 18, 34, 35);
+    g.fill(36, 40, 34, 35);
+    g.ledge(37, 40, 30);
+    g.ledge(32, 35, 26);
+    g.fill(3, 30, 22, 23);
+    g.ledge(3, 6, 18);
+    g.ledge(9, 11, 14);
+  },
+  exits: [{ side: 'left', to: 'tower2', at: { x: 40, row: 10 } }, { side: 'right', to: 'arena5', at: { x: 3, row: 16 } }],
+  bells: [{ id: 't3a', name: '大鐘楼・歯車の間', x: 26, row: 46 }, { id: 't3b', name: '大鐘楼・鐘の間の前', x: 24, row: 10 }],
+  enemies: [
+    { kind: 'knight', x: 38, row: 58 }, { kind: 'mirror', x: 20, row: 46, elite: true }, { kind: 'soldier', x: 8, row: 46, elite: true }, { kind: 'harpy', x: 27, row: 27, elite: true },
+    { kind: 'knight', x: 23, row: 22 }, { kind: 'archer', x: 10, row: 22, elite: true }, { kind: 'knight', x: 33, row: 10 },
+  ],
+  items: [{ id: 'gold:t3', x: 39, row: 30 }],
+  phantoms: [{ x0: 17, x1: 19, row: 56, on: 1050, off: 1350 }, { x0: 23, x1: 25, row: 55, on: 1050, off: 1350 }, { x0: 29, x1: 31, row: 55, on: 1050, off: 1350 }],
+  crumbles: [{ x0: 37, x1: 40, row: 54 }, { x0: 33, x1: 35, row: 50 }],
+  gates: [{ id: 'gate:t3', x: 13, top: 36, bottom: 45 }],
+  chimes: [{ x: 38, row: 41, gate: 'gate:t3' }],
+  rings: [{ x: 23, row: 26 }, { x: 31, row: 26 }],
+  winds: [{ x0: 19, x1: 35, y0: 24, y1: 33, x: -85, gust: true }],
+  triggers: [
+    { flag: 'hint:summit', from: 26, to: 40, maxRow: 10, lines: HINTS.crown, when: () => !has('boss5') },
+  ],
+  decor: [
+    { kind: 'lamp', x: 9, row: 58 }, { kind: 'pillar', x: 5, row: 58 }, { kind: 'lamp', x: 23, row: 46 }, { kind: 'pillar', x: 17, row: 46 }, { kind: 'lamp', x: 16, row: 34 },
+    { kind: 'lamp', x: 20, row: 22 }, { kind: 'pillar', x: 14, row: 22 }, { kind: 'lamp', x: 21, row: 10 }, { kind: 'arch', x: 37, row: 10 },
+  ],
+};
+
+const arena5: AreaDef = {
+  ...none,
+  id: 'arena5', name: '大鐘の間', theme: () => 'belfry', cols: 36, rows: 20,
+  build(g) {
+    g.ground(0, 35, 16);
+    g.fill(0, 0, 0, 11);
+    g.fill(35, 35, 0, has('boss5') ? 11 : 15);
+  },
+  exits: [{ side: 'left', to: 'tower3', at: { x: 40, row: 10 } }, { side: 'right', to: 'arena6', at: { x: 3, row: 16 } }],
+  enemies: [{ kind: 'olga', x: 24, row: 16 }],
+  decor: [{ kind: 'pillar', x: 4, row: 16 }, { kind: 'lamp', x: 8, row: 16 }, { kind: 'furnace', x: 30, row: 16 }, { kind: 'pillar', x: 33, row: 16 }],
+  boss: { kind: 'olga', title: '鐘守の長 オルガ', flag: 'boss5', intro: story.BOSS5_INTRO, end: story.BOSS5_END, wakeAt: 11, gold: 300, next: { area: 'arena6', at: { x: 3, row: 16 } } },
+};
+
+const arena6: AreaDef = {
+  ...none,
+  id: 'arena6', name: '鐘楼の頂', theme: () => 'crown', cols: 36, rows: 20,
+  build(g) {
+    g.ground(0, 35, 16);
+    g.fill(0, 0, 0, 11);
+    g.fill(35, 35, 0, 15);
+    g.ledge(4, 7, 12);
+    g.ledge(28, 31, 12);
+  },
+  exits: [{ side: 'left', to: 'arena5', at: { x: 32, row: 16 } }],
+  enemies: [{ kind: 'greatbell', x: 18, row: 16 }],
+  rings: [{ x: 13, row: 10 }, { x: 22, row: 10 }],
+  decor: [{ kind: 'pillar', x: 2, row: 16 }, { kind: 'pillar', x: 33, row: 16 }],
+  boss: { kind: 'greatbell', title: '砕けた大鐘', flag: 'boss6', intro: story.BOSS6_INTRO, end: story.BOSS6_END, wakeAt: 8, gold: 300 },
+};
+
+/** 結末の朝。操作はできず、会話だけが進む */
+const epilogue: AreaDef = { ...village, id: 'epilogue', name: '', theme: () => 'dawn', exits: [], doors: [], gates: [], enemies: [], signs: [] };
+
+export const AREAS: Record<string, AreaDef> = { village, forest1, forest2, forest3, arena, mine1, mine2, mine3, arena2, cliff1, cliff2, cliff3, arena3, city1, city2, city3, arena4, tower1, tower2, tower3, arena5, arena6, epilogue };
 /** ボスの霧を払う、広場に吊られた鐘 */
 export const ARENA_BELLS: Spot[] = [{ x: 9, row: 7 }, { x: 26, row: 7 }];
 
