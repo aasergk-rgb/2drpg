@@ -121,7 +121,7 @@ export class Item {
     this.taken = taken;
     this.g = scene.add.graphics({ x, y }).setDepth(18);
   }
-  get chest() { return this.id.startsWith('heart:') || this.id.startsWith('xp:'); }
+  get chest() { return /^(heart|xp|gold|own):/.test(this.id); }
   touches(x: number, feet: number) { return !this.taken && Math.abs(x - this.x) < 26 && Math.abs(feet - this.y) < 46; }
   draw(dt: number) {
     this.clock += dt;
@@ -138,7 +138,7 @@ export class Item {
     }
     if (this.taken) return;
     const y = -30 + Math.sin(this.clock / 420) * 5;
-    const color = this.id === 'resonance' ? 0xffd872 : 0xc4e4ee;
+    const color = this.id === 'resonance' || this.id === 'quake' ? 0xffd872 : 0xc4e4ee;
     g.fillStyle(color, 0.16).fillCircle(0, y, 27 + Math.sin(this.clock / 230) * 3);
     g.fillStyle(color, 0.4).fillCircle(0, y, 14);
     g.fillStyle(0xffffff).fillCircle(0, y, 6.5);
@@ -146,6 +146,67 @@ export class Item {
       const a = this.clock / 600 + i * 1.57;
       g.fillStyle(color, 0.9).fillCircle(Math.cos(a) * 20, y + Math.sin(a) * 9, 2.4);
     }
+  }
+}
+
+/** 頭上から落ちてくる岩。近づくと揺れて知らせる */
+export class Rock {
+  y: number;
+  done = false;
+  private vy = 0;
+  private wait = -1;
+  private rest = 0;
+  private g: Phaser.GameObjects.Graphics;
+  constructor(scene: Phaser.Scene, readonly x: number, readonly top: number, private once: boolean) {
+    this.y = top + 14;
+    this.g = scene.add.graphics().setDepth(19);
+    if (once) this.wait = 620;
+  }
+  get falling() { return this.vy > 0; }
+  remove() { this.done = true; this.g.clear(); }
+
+  /** 床に当たって砕けたら true */
+  update(dt: number, px: number, py: number, solid: (x: number, y: number) => boolean) {
+    if (this.done) return false;
+    if (this.rest > 0) { this.rest -= dt; return false; }
+    if (this.vy > 0) {
+      this.vy = Math.min(720, this.vy + dt * 1.5);
+      this.y += (this.vy * dt) / 1000;
+      if (!solid(this.x, this.y + 14)) return false;
+      this.vy = 0;
+      this.wait = -1;
+      if (this.once) { this.done = true; this.g.destroy(); return true; }
+      this.rest = 3200;
+      this.g.clear();
+      return true;
+    }
+    if (this.wait < 0 && Math.abs(px - this.x) < 74 && py > this.y && py - this.y < 420) this.wait = 430;
+    if (this.wait >= 0 && (this.wait -= dt) <= 0) this.vy = 40;
+    return false;
+  }
+
+  draw(clock: number, floor: number) {
+    if (this.done || this.rest > 0) return;
+    if (this.vy === 0 && this.wait < 0) this.y = this.top + 8;
+    const shiver = this.vy === 0 && this.wait >= 0 ? Math.sin(clock / 14) * 2.5 : 0;
+    const g = this.g.clear().setPosition(this.x + shiver, this.y);
+    if (this.once && !this.falling) g.fillStyle(0xff6a3a, 0.3 + Math.sin(clock / 50) * 0.2).fillEllipse(0, floor - this.y - 3, 56, 11);
+    g.fillStyle(INK).fillPoints([{ x: -18, y: -10 }, { x: -6, y: -17 }, { x: 13, y: -14 }, { x: 19, y: 0 }, { x: 8, y: 18 }, { x: -9, y: 16 }, { x: -20, y: 3 }], true);
+    g.fillStyle(this.once ? 0xb0603c : 0x7c8088).fillPoints([{ x: -15, y: -8 }, { x: -5, y: -14 }, { x: 11, y: -11 }, { x: 16, y: 0 }, { x: 7, y: 15 }, { x: -7, y: 13 }, { x: -17, y: 2 }], true);
+    g.lineStyle(2, INK).lineBetween(-6, -13, 0, -2).lineBetween(0, -2, -5, 10).lineBetween(0, -2, 11, 3);
+  }
+}
+
+export function drawCart(g: Phaser.GameObjects.Graphics, x: number, y: number, clock: number, moving: boolean) {
+  const j = moving ? Math.sin(clock / 28) * 1.2 : 0;
+  const p = (dx: number, dy: number) => ({ x: x + dx, y: y + dy + j });
+  g.fillStyle(INK).fillPoints([p(-31, -31), p(31, -31), p(24, -7), p(-24, -7)], true);
+  g.fillStyle(0x8a6248).fillPoints([p(-27, -28), p(27, -28), p(21.5, -10), p(-21.5, -10)], true);
+  g.fillStyle(0xc99746).fillRect(x - 29, y - 31 + j, 58, 5);
+  for (const w of [-14, 14]) {
+    g.fillStyle(INK).fillCircle(x + w, y - 8, 9).fillStyle(0xaab4b8).fillCircle(x + w, y - 8, 6).fillStyle(INK);
+    const a = moving ? clock / 40 : 0;
+    g.lineStyle(2, INK).lineBetween(x + w - Math.cos(a) * 6, y - 8 - Math.sin(a) * 6, x + w + Math.cos(a) * 6, y - 8 + Math.sin(a) * 6);
   }
 }
 

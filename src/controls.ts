@@ -1,6 +1,6 @@
 import { VIEW_H, VIEW_W } from './config';
 
-export type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'attack' | 'magic' | 'interact' | 'ok' | 'menu';
+export type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'attack' | 'magic' | 'swap' | 'interact' | 'ok' | 'menu';
 
 /** 1つのキーが、場面によって複数の意味を持つ(Space は跳ぶ・決定) */
 const KEYS: Record<string, Action[]> = {
@@ -11,6 +11,7 @@ const KEYS: Record<string, Action[]> = {
   Space: ['jump', 'ok'], Enter: ['ok'],
   KeyJ: ['attack', 'ok'], KeyZ: ['attack', 'ok'],
   KeyK: ['magic'], KeyX: ['magic'],
+  KeyL: ['swap'], KeyC: ['swap'],
   KeyE: ['interact', 'ok'],
   Escape: ['menu'],
 };
@@ -22,6 +23,7 @@ export const TOUCH_BUTTONS: TouchButton[] = [
   { action: 'right', label: '▶', x: 204, y: VIEW_H - 84, r: 52 },
   { action: 'attack', label: '剣', x: VIEW_W - 196, y: VIEW_H - 76, r: 52 },
   { action: 'magic', label: '響', x: VIEW_W - 212, y: VIEW_H - 190, r: 42 },
+  { action: 'swap', label: '替', x: VIEW_W - 290, y: VIEW_H - 152, r: 30 },
   { action: 'interact', label: '調', x: VIEW_W - 82, y: VIEW_H - 236, r: 42 },
   { action: 'jump', label: '跳', x: VIEW_W - 82, y: VIEW_H - 116, r: 56 },
 ];

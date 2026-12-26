@@ -71,6 +71,12 @@ class Sound {
   cast() { this.bell(1318, 0.5, 0.25); this.hiss(1800, 4200, 0.16, 0.25); }
   empty() { this.tone(150, 110, 0.12, 0.25, 'triangle'); }
   chime() { this.bell(1046, 1.6, 0.4); }
+  clank() { this.bell(2093, 0.18, 0.3); this.hiss(3000, 1800, 0.07, 0.5); }
+  boom() { this.tone(140, 28, 0.5, 1, 'triangle'); this.hiss(700, 60, 0.5, 1.3); }
+  crumble() { this.hiss(420, 90, 0.5, 1.1); this.tone(120, 50, 0.3, 0.5, 'triangle'); }
+  coin() { this.tone(1568, 1568, 0.06, 0.16, 'triangle'); this.tone(2093, 2093, 0.16, 0.12, 'triangle'); }
+  fuse() { this.hiss(3800, 5200, 0.12, 0.3); }
+  rail() { this.hiss(1500, 900, 0.05, 0.25); }
   gate() { this.hiss(260, 90, 0.7, 0.9); this.tone(90, 55, 0.6, 0.5, 'triangle'); }
   spring() { this.tone(180, 720, 0.24, 0.35, 'triangle'); }
   pickup() { this.arp([784, 988, 1318], 0.07, 0.3); }

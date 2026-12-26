@@ -57,7 +57,18 @@ function bake(g: Phaser.GameObjects.Graphics, width: number, height: number, sca
   return images;
 }
 
-function drawDecor(g: Phaser.GameObjects.Graphics, area: AreaDef, theme: Theme) {
+function drawDecor(g: Phaser.GameObjects.Graphics, area: AreaDef, grid: Grid, theme: Theme) {
+  // 線路は床の上を這うので、段差に合わせて描く
+  for (const r of area.rails) {
+    for (let x = r.from; x <= r.to; x++) {
+      const row = grid.cells.findIndex((_, y) => y > 9 && grid.cells[y][x] === SOLID && grid.cells[y - 1][x] !== SOLID);
+      if (row < 0) continue;
+      const px = x * TILE, py = row * TILE;
+      g.fillStyle(INK).fillRect(px + 3, py - 6, 9, 6).fillRect(px + 19, py - 6, 9, 6);
+      g.fillStyle(0x7d5b41).fillRect(px + 4, py - 5, 7, 5).fillRect(px + 20, py - 5, 7, 5);
+      g.fillStyle(INK).fillRect(px, py - 10, TILE, 5).fillStyle(0xaab4b8).fillRect(px, py - 9, TILE, 2.5);
+    }
+  }
   for (const d of area.decor) {
     const x = (d.x + 0.5) * TILE, y = d.row * TILE;
     const box = (dx: number, dy: number, w: number, h: number, color: number) => {
@@ -104,6 +115,33 @@ function drawDecor(g: Phaser.GameObjects.Graphics, area: AreaDef, theme: Theme) 
       box(28, -104, 12, 92, 0x7f8f88);
       box(-54, -120, 108, 16, 0x8fa098);
       g.fillStyle(0xffd872, 0.14).fillCircle(x, y - 56, 60);
+    } else if (d.kind === 'minedoor') {
+      g.fillStyle(INK).fillRoundedRect(x - 50, y - 104, 100, 104, 26).fillStyle(0x14181f).fillRect(x - 36, y - 84, 72, 84);
+      box(-46, -94, 13, 94, 0x8a6645);
+      box(33, -94, 13, 94, 0x8a6645);
+      box(-54, -106, 108, 15, 0xa87e55);
+      g.fillStyle(0xffd98a, 0.16).fillCircle(x, y - 62, 30).fillStyle(0xffd98a).fillCircle(x, y - 80, 6);
+    } else if (d.kind === 'beam') {
+      let top = d.row - 1;
+      while (top > 0 && grid.cells[top - 1][d.x] !== SOLID) top--;
+      const h = (d.row - top) * TILE;
+      g.fillStyle(INK).fillRect(x - 60, y - h, 12, h).fillRect(x + 48, y - h, 12, h).fillRect(x - 70, y - h, 140, 15);
+      g.fillStyle(0x6b5140).fillRect(x - 58, y - h, 8, h).fillRect(x + 50, y - h, 8, h).fillRect(x - 68, y - h, 136, 12);
+    } else if (d.kind === 'lantern') {
+      box(-2.5, -70, 5, 70, 0x5a4638);
+      box(-2.5, -72, 20, 5, 0x5a4638);
+      box(8, -64, 13, 17, 0xffd98a);
+    } else if (d.kind === 'crystal') {
+      for (const [dx, h, w, c] of [[-13, 26, 8, 0x5fb3c9], [0, 44, 11, 0x8fdcea], [14, 31, 9, 0x6cc4d8]]) {
+        g.fillStyle(INK).fillTriangle(x + dx - w - 3, y, x + dx + w + 3, y, x + dx + 2, y - h - 6);
+        g.fillStyle(c).fillTriangle(x + dx - w, y, x + dx + w, y, x + dx + 2, y - h);
+      }
+    } else if (d.kind === 'furnace') {
+      box(-70, -190, 140, 190, 0x4b3c3a);
+      box(-80, -200, 160, 16, 0x5d4a46);
+      g.fillStyle(INK).fillEllipse(x, y - 62, 96, 92).fillStyle(0xd9572c).fillEllipse(x, y - 60, 84, 78).fillStyle(0xffb04a).fillEllipse(x, y - 50, 58, 50).fillStyle(0xffe9a8).fillEllipse(x, y - 42, 30, 26);
+      for (let i = -3; i <= 3; i++) g.fillStyle(INK).fillRect(x + i * 14 - 2, y - 110, 4, 96);
+      box(-22, -300, 44, 100, 0x4b3c3a);
     } else if (d.kind === 'trunk') {
       const w = 330, top = 0;
       const bark = 0x7f7259;
@@ -116,6 +154,20 @@ function drawDecor(g: Phaser.GameObjects.Graphics, area: AreaDef, theme: Theme) 
         const lx = x - w + rand(i * 5) * w * 2, ly = 180 + i * 230;
         g.fillStyle(theme.near, 0.7).fillEllipse(lx, ly, 260, 90).fillEllipse(lx + 90, ly + 26, 200, 70);
       }
+    }
+  }
+}
+
+/** ひびの入った岩。壊れるので、地形とは別に描く */
+export function drawCrack(g: Phaser.GameObjects.Graphics, c: { x0: number; x1: number; y0: number; y1: number }, theme: Theme) {
+  const x = c.x0 * TILE, y = c.y0 * TILE, w = (c.x1 - c.x0 + 1) * TILE, h = (c.y1 - c.y0 + 1) * TILE;
+  g.fillStyle(INK).fillRect(x - 1, y - 2, w + 2, h + 4);
+  g.fillStyle(theme.stone).fillRect(x + 1, y, w - 2, h);
+  for (let cy = c.y0; cy <= c.y1; cy++) {
+    for (let cx = c.x0; cx <= c.x1; cx++) {
+      const px = cx * TILE, py = cy * TILE;
+      g.fillStyle(theme.soil, 0.55).fillRoundedRect(px + 3, py + 3, 13 + rand(cx + cy) * 9, 11, 4);
+      g.lineStyle(2.5, INK).lineBetween(px + 3, py + 4, px + 15, py + 14).lineBetween(px + 15, py + 14, px + 10, py + 28).lineBetween(px + 15, py + 14, px + 29, py + 20);
     }
   }
 }
@@ -133,10 +185,10 @@ export function drawTerrain(scene: Phaser.Scene, area: AreaDef, grid: Grid, them
 
   each((x, y, px, py) => {
     if (!cave[y][x]) return;
-    g.fillStyle(Phaser.Display.Color.IntegerToColor(theme.deep).darken(32).color).fillRect(px, py, TILE, TILE);
-    if (rand(x * 7 + y * 31) > 0.72) g.fillStyle(theme.deep, 0.8).fillRoundedRect(px + 4, py + 9, 20, 11, 4);
+    g.fillStyle(Phaser.Display.Color.IntegerToColor(theme.deep).darken(theme.dark ? 10 : 32).color).fillRect(px, py, TILE, TILE);
+    if (rand(x * 7 + y * 31) > 0.72) g.fillStyle(theme.dark ? theme.soil : theme.deep, theme.dark ? 0.45 : 0.8).fillRoundedRect(px + 4, py + 9, 20, 11, 4);
   });
-  drawDecor(g, area, theme);
+  drawDecor(g, area, grid, theme);
 
   each((x, y, px, py) => {
     if (!solid(x, y)) return;
@@ -152,10 +204,6 @@ export function drawTerrain(scene: Phaser.Scene, area: AreaDef, grid: Grid, them
     g.fillStyle(shallow ? theme.soil : theme.deep).fillRect(px, py, TILE, TILE);
     if (rand(x * 13 + y * 57) > 0.7) {
       g.fillStyle(theme.stone, 0.7).fillRoundedRect(px + 3 + rand(x + y) * 6, py + 12, 14 + rand(x * 3 + y) * 9, 9 + rand(y) * 6, 4);
-    }
-    if (at(x, y) === CRACKED) {
-      g.fillStyle(theme.stone, 0.6).fillRect(px, py, TILE, TILE);
-      g.lineStyle(2.5, INK).lineBetween(px + 3, py + 4, px + 15, py + 14).lineBetween(px + 15, py + 14, px + 10, py + 28).lineBetween(px + 15, py + 14, px + 29, py + 20);
     }
   });
   each((x, y, px, py) => {
@@ -183,7 +231,13 @@ export function drawTerrain(scene: Phaser.Scene, area: AreaDef, grid: Grid, them
       g.fillStyle(0xb58b5c).fillRoundedRect(px + 3, py, w - 6, 5, 2);
       g.fillStyle(theme.grass).fillEllipse(px + 14, py + 1, 28, 8).fillEllipse(px + w - 12, py + 1, 20, 7);
     }
-    if (tile === THORN) {
+    if (tile === THORN && theme.lava) {
+      const edge = (dx: number) => (at(x + dx, y) === THORN ? 0 : 3);
+      g.fillStyle(INK).fillRect(px, py + 8, TILE, TILE - 8);
+      g.fillStyle(0xd9572c).fillRect(px + edge(-1), py + 11, TILE - edge(-1) - edge(1), TILE - 11);
+      g.fillStyle(0xffb04a).fillRect(px + edge(-1), py + 11, TILE - edge(-1) - edge(1), 7);
+      g.fillStyle(0xffe9a8).fillEllipse(px + 8 + rand(px) * 14, py + 14, 11, 4);
+    } else if (tile === THORN) {
       for (let i = 0; i < 3; i++) {
         const tx = px + i * 11 - 1, h = 20 + rand(px + i * 5) * 9;
         g.fillStyle(INK).fillTriangle(tx - 2, py + TILE, tx + 14, py + TILE, tx + 6, py + TILE - h - 5);

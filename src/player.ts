@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { AIR_SWING, COMBO, ECHO, PLAYER, type Swing } from './config';
+import { AIR_SWING, CART, COMBO, ECHO, PLAYER, QUAKE, type Swing } from './config';
 import type { Action, Controls } from './controls';
 import { sound } from './sound';
 import { has, maxMp, state } from './state';
@@ -20,9 +20,14 @@ export class Player {
   onLand?: (speed: number) => void;
   onJump?: () => void;
   onCast?: () => void;
+  onQuake?: () => void;
+  /** トロッコに乗っている間の行き先 */
+  ride?: { dir: 1 | -1; end: number };
 
   private g: Phaser.GameObjects.Graphics;
   private attack?: Attack;
+  private quake?: 'wind' | 'dive' | 'recover';
+  private quakeTime = 0;
   private casting = 0;
   private cooldown = 0;
   private coyote = 0;
@@ -88,7 +93,8 @@ export class Player {
     this.squash += (1 - this.squash) * Math.min(1, s * 14);
 
     const dir = Number(controls.isDown('right')) - Number(controls.isDown('left'));
-    if (this.hurt <= 0) {
+    if (this.quake) this.updateQuake(dt);
+    else if (this.hurt <= 0 || this.ride) {
       if (pressed.has('magic')) this.cast(dir);
       if (has('sword')) this.updateAttack(dt, dir);
       this.updateMove(s, dir);
@@ -96,25 +102,61 @@ export class Player {
     }
     const falling = this.body.velocity.y > 0;
     this.body.setGravityY(PLAYER.gravity * (falling ? PLAYER.fallGravity : 1));
-    if (this.body.velocity.y > PLAYER.maxFall) this.body.setVelocityY(PLAYER.maxFall);
+    if (this.body.velocity.y > PLAYER.maxFall && this.quake !== 'dive') this.body.setVelocityY(PLAYER.maxFall);
     this.runPhase += Math.abs(this.body.velocity.x) * s * 0.055;
   }
 
   private cast(dir: number) {
     if (!has('resonance') || this.cooldown > 0) return;
-    if (state.mp < ECHO.cost) { sound.empty(); return; }
+    const quake = state.spell === 'quake' && has('quake');
+    if (quake && this.ride) return;
+    const cost = quake ? QUAKE.cost : ECHO.cost;
+    if (state.mp < cost) { sound.empty(); return; }
     // 剣の振り終わりからは、すぐ魔法につなげられる
     const a = this.attack;
     if (a && a.time < a.swing.windup + a.swing.active) return;
     this.attack = undefined;
     if (dir) this.facing = dir > 0 ? 1 : -1;
-    state.mp -= ECHO.cost;
+    state.mp -= cost;
+    if (quake) {
+      this.quake = this.grounded ? 'wind' : 'dive';
+      this.quakeTime = 0;
+      this.jumping = false;
+      this.squash = 1.15;
+      return;
+    }
     this.casting = ECHO.castMs;
     this.cooldown = ECHO.cooldownMs;
     this.onCast?.();
   }
 
+  private updateQuake(dt: number) {
+    this.quakeTime += dt;
+    this.body.setVelocityX(0);
+    if (this.quake === 'recover') {
+      if (this.quakeTime >= QUAKE.recoverMs) this.quake = undefined;
+      return;
+    }
+    if (this.quake === 'dive') this.body.setVelocityY(QUAKE.dive);
+    if (this.quake === 'dive' ? this.grounded : this.quakeTime >= QUAKE.windMs) {
+      this.quake = 'recover';
+      this.quakeTime = 0;
+      this.cooldown = 250;
+      this.squash = 0.6;
+      this.onQuake?.();
+    }
+  }
+
+  /** 傷つけずに押しのける */
+  shove(dir: number) {
+    this.attack = undefined;
+    this.quake = undefined;
+    this.hurt = 260;
+    this.body.setVelocity(dir * 430, -190);
+  }
+
   bounce() {
+    this.quake = undefined;
     this.attack = undefined;
     this.jumping = false;
     this.grounded = false;
@@ -127,6 +169,11 @@ export class Player {
 
   private updateMove(s: number, dir: number) {
     const a = this.attack;
+    if (this.ride) {
+      this.facing = this.ride.dir;
+      this.body.setVelocityX(CART.speed * this.ride.dir);
+      return;
+    }
     if (a && !a.air) {
       // 踏み込みは振り始めだけ。命中したら止まり、敵をすり抜けない
       const pushing = a.time < a.swing.windup + a.swing.active && !a.hit.size && !this.crowded;
@@ -191,13 +238,16 @@ export class Player {
     this.jumping = false;
     this.hurt = PLAYER.hurtMs;
     this.invulnerable = PLAYER.invulnerableMs;
-    this.body.setVelocity(this.x < fromX ? -230 : 230, -260);
+    this.quake = undefined;
+    if (!this.ride) this.body.setVelocity(this.x < fromX ? -230 : 230, -260);
     return true;
   }
 
   warp(x: number, y: number) {
     this.body.reset(x, y - PLAYER.height / 2 - 1);
     this.attack = undefined;
+    this.quake = undefined;
+    this.ride = undefined;
     this.hurt = 0;
     this.jumping = false;
     this.fallSpeed = 0;
@@ -213,7 +263,7 @@ export class Player {
     g.setAlpha(this.invulnerable > 0 && Math.floor(this.clock / 70) % 2 ? 0.35 : 1);
 
     const vx = Math.abs(this.body.velocity.x);
-    const running = this.grounded && vx > 30 && !this.attack;
+    const running = this.grounded && vx > 30 && !this.attack && !this.ride;
     const swing = Math.sin(this.runPhase * Math.PI);
     const bob = running ? Math.abs(Math.cos(this.runPhase * Math.PI)) * 3 : Math.sin(this.clock / 420) * 0.8;
     const lean = this.hurt > 0 ? -7 : this.attack ? 6 : running ? 5 : 0;
@@ -291,6 +341,7 @@ export class Player {
 
   private swordPose(running: boolean, swing: number) {
     const a = this.attack;
+    if (this.quake) return this.quake === 'wind' ? { angle: -100, arm: 15, blade: -95 } : { angle: 62, arm: 12, blade: 88 };
     if (this.casting > 0) return { angle: -8, arm: 17, blade: -62 };
     if (!a) {
       if (!this.grounded) return { angle: 40, arm: 12, blade: -35 };

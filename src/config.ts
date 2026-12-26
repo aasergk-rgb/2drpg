@@ -78,6 +78,20 @@ export const ECHO = {
   cooldownMs: 330,
 };
 
+/** 魔法「震波」。空中で使うと真下へ急降下する */
+export const QUAKE = {
+  cost: 25,
+  damage: 24,
+  radius: 135,
+  height: 90,
+  windMs: 190,
+  recoverMs: 170,
+  dive: 860,
+};
+
+/** トロッコ。止まれないが、普段より遠くへ跳べる */
+export const CART = { speed: 345 };
+
 export const SLIME = {
   width: 36,
   height: 26,
@@ -110,4 +124,30 @@ export const STAG = {
   /** 霧をまとっている間に受けるダメージの倍率 */
   fogGuard: 0.12,
   fogReturnMs: 13000,
+};
+
+export const SKELETON = {
+  width: 28, height: 46, hp: 60, xp: 16, gold: 9, sight: 260, walk: 58,
+  telegraphMs: 480, thrustMs: 220, restMs: 850, reach: 58, gravity: 1300,
+};
+export const BUG = { width: 30, height: 24, hp: 26, xp: 10, gold: 6, sight: 280, walk: 105, fuseMs: 950, blast: 82, gravity: 1300 };
+export const GOLEM = {
+  width: 58, height: 64, hp: 130, xp: 34, gold: 20, sight: 260, walk: 34,
+  telegraphMs: 780, restMs: 1300, gravity: 1300,
+  /** 岩の殻があるあいだに剣と響弾から受ける割合。震波で殻が割れる */
+  shell: 0.4,
+};
+
+export const FORGE = {
+  width: 112, height: 140, hp: 1300, xp: 260, gravity: 1500, walk: 62,
+  /** 胸が閉じている間に受ける割合 */
+  closed: 0.08,
+  /** 胸を開かせるのに必要な響弾の数 */
+  echoes: 2,
+  openMs: 4600,
+  /** 開いている間にこの割合まで削られると、早めに閉じる */
+  openLoss: 0.2,
+  /** 閉じたあと、響弾で開かない時間 */
+  sealMs: 5200,
+  reach: 300,
 };

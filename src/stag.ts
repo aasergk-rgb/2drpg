@@ -1,18 +1,15 @@
 import type Phaser from 'phaser';
 import type { Grid } from './areas';
 import { STAG, TILE } from './config';
-import { type Blow, Enemy, INK, type Target } from './enemy';
+import { type Blow, Boss, INK, type Target } from './enemy';
 import { sound } from './sound';
 
 type Mode = 'sleep' | 'idle' | 'aim' | 'charge' | 'stun' | 'rear' | 'crouch' | 'leap';
 
 /** 大鹿ヴォルン。突進・踏み鳴らし・跳躍を順に使い、体力が半分を切ると霧をまとう */
-export class Stag extends Enemy {
+export class Stag extends Boss {
   readonly xp = STAG.xp;
   fogged = false;
-  onSlam?: (wall: boolean) => void;
-  onWave?: (x: number, dir: number) => void;
-  onFog?: (first: boolean) => void;
   private mode: Mode = 'sleep';
   private turn = 0;
   private fogTimer = 0;
@@ -23,10 +20,8 @@ export class Stag extends Enemy {
     this.body.setGravityY(STAG.gravity);
   }
 
-  get isBoss() { return true; }
   get harmful() { return this.alive && this.mode !== 'stun' && this.mode !== 'sleep'; }
   get awake() { return this.mode !== 'sleep'; }
-  get ratio() { return Math.max(0, this.hp / this.maxHp); }
 
   wake() { this.setMode('idle', 900); }
 
@@ -50,7 +45,7 @@ export class Stag extends Enemy {
       this.raged = true;
       this.fogged = true;
       this.setMode('idle', 1000);
-      this.onFog?.(true);
+      this.onPhase?.('fog-first');
     }
   }
 
@@ -65,7 +60,7 @@ export class Stag extends Enemy {
     const haste = this.raged ? 0.78 : 1;
     if (this.raged && !this.fogged && this.mode !== 'stun') {
       this.fogTimer -= dt;
-      if (this.fogTimer <= 0) { this.fogged = true; this.onFog?.(false); }
+      if (this.fogTimer <= 0) { this.fogged = true; this.onPhase?.('fog'); }
     }
 
     switch (this.mode) {

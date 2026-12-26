@@ -5,7 +5,7 @@ import { RENDER_SCALE, VIEW_H, VIEW_W } from './config';
 import type { Controls } from './controls';
 import { clearBaked, drawBackground } from './level';
 import { sound } from './sound';
-import { hasSave, loadGame, newGame, state } from './state';
+import { hasSave, loadGame, newGame, savedFlag, state } from './state';
 import { INK, label } from './ui';
 
 export class TitleScene extends Phaser.Scene {
@@ -33,7 +33,7 @@ export class TitleScene extends Phaser.Scene {
     this.bell = new Bell(this, VIEW_W / 2, VIEW_H - 62 + 100, true);
 
     label(this, VIEW_W / 2, 116, '残響の剣', 74, '#ffe3a0').setScrollFactor(0).setStroke('#16242c', 12);
-    label(this, VIEW_W / 2, 176, '第1章 ざわめきの森', 20).setScrollFactor(0);
+    label(this, VIEW_W / 2, 176, savedFlag('ch1') ? '第2章 沈んだ鉱山' : '第1章 ざわめきの森', 20).setScrollFactor(0);
     const start = () => { newGame(); this.leave(); };
     this.items = hasSave()
       ? [{ text: 'つづきから', act: () => { loadGame(); this.leave(); } }, { text: 'はじめから', act: () => this.confirmNew(start) }]

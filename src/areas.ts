@@ -1,4 +1,5 @@
 import { TILE } from './config';
+import * as story from './story';
 import { HINTS, type Lines } from './story';
 import { has } from './state';
 
@@ -6,8 +7,9 @@ export const EMPTY = 0;
 export const SOLID = 1;
 /** 下から通り抜けられる足場 */
 export const LEDGE = 2;
-/** 第2章の「震波」で壊せるようになる床 */
+/** 「震波」で壊せる、ひびの入った岩 */
 export const CRACKED = 3;
+/** 触れると傷つく床。森では茨、鉱山では溶けた鉄 */
 export const THORN = 4;
 
 export class Grid {
@@ -30,11 +32,13 @@ export class Grid {
   at(px: number, py: number) { return this.cells[Math.floor(py / TILE)]?.[Math.floor(px / TILE)] ?? EMPTY; }
 }
 
-export type EnemyKind = 'slime' | 'bat' | 'boar' | 'stag';
+export type EnemyKind = 'slime' | 'bat' | 'boar' | 'stag' | 'skeleton' | 'bug' | 'golem' | 'forge';
 export interface Spot { x: number; row: number }
 export interface Exit { side: 'left' | 'right'; to: string; at: Spot }
 export interface Trigger { flag: string; from: number; to: number; minRow?: number; lines: Lines; when?: () => boolean }
-export type DecorKind = 'house' | 'workshop' | 'lamp' | 'trunk' | 'shrine' | 'fence';
+export type DecorKind = 'house' | 'workshop' | 'lamp' | 'trunk' | 'shrine' | 'fence' | 'minedoor' | 'beam' | 'lantern' | 'crystal' | 'furnace';
+export interface Rect { x0: number; x1: number; y0: number; y1: number }
+export interface BossDef { kind: EnemyKind; title: string; flag: string; intro: Lines; end: Lines; wakeAt: number }
 
 export interface AreaDef {
   id: string;
@@ -53,13 +57,25 @@ export interface AreaDef {
   mushrooms: Spot[];
   signs: (Spot & { key: string; touch: string })[];
   triggers: Trigger[];
+  cracks: (Rect & { id: string })[];
+  /** 線路。両端に乗り場がある */
+  rails: { from: number; to: number; row: number }[];
+  /** 下を通ると落ちてくる岩。row は天井の下端 */
+  rocks: Spot[];
+  notes: (Spot & { label: string; lines: Lines })[];
+  doors: (Spot & { to: string; at: Spot; label: string; when: () => boolean })[];
+  boss?: BossDef;
   decor: (Spot & { kind: DecorKind; tint?: number })[];
 }
 
-export type ThemeName = 'night' | 'dawn' | 'forest' | 'deep' | 'canopy' | 'dusk';
+export type ThemeName = 'night' | 'dawn' | 'forest' | 'deep' | 'canopy' | 'dusk' | 'mine' | 'foundry' | 'forge';
 export interface Theme {
   sky: [number, number]; sun: number; far: number; mid: number; near: number; fog: number;
   soil: number; deep: number; stone: number; grass: number; tip: number;
+  /** 暗さ。0 なら明かりの処理をしない */
+  dark?: number;
+  /** 溶けた鉄が流れる場所か */
+  lava?: boolean;
 }
 export const THEMES: Record<ThemeName, Theme> = {
   night: { sky: [0x1c2f4a, 0x5d7f8f], sun: 0xe8eef0, far: 0x3f5c70, mid: 0x33505f, near: 0x263f4d, fog: 0.22, soil: 0x3b4650, deep: 0x2b353f, stone: 0x4c5963, grass: 0x4a7a6b, tip: 0x6b9c82 },
@@ -67,10 +83,13 @@ export const THEMES: Record<ThemeName, Theme> = {
   forest: { sky: [0x365a70, 0xe0bd8c], sun: 0xffecc0, far: 0x6f8b93, mid: 0x4d707a, near: 0x33535d, fog: 0.13, soil: 0x3a4a45, deep: 0x2c3b3a, stone: 0x4b5d55, grass: 0x5f9a5c, tip: 0x8cc56d },
   deep: { sky: [0x1f4346, 0x7fa58a], sun: 0xe9f5cf, far: 0x4c7470, mid: 0x355c58, near: 0x234542, fog: 0.17, soil: 0x3b4238, deep: 0x2a302b, stone: 0x525a48, grass: 0x4f8a4e, tip: 0x86bb58 },
   canopy: { sky: [0x4a86a0, 0xf4cf86], sun: 0xfff0c0, far: 0x8aa9a4, mid: 0x6d9a84, near: 0x4d7d68, fog: 0.1, soil: 0x6d4f38, deep: 0x553c2c, stone: 0x86654a, grass: 0x6ea84f, tip: 0xa5d164 },
+  mine: { sky: [0x14181f, 0x2b3138], sun: 0x2b3138, far: 0x222830, mid: 0x1f252d, near: 0x1a1f26, fog: 0.04, soil: 0x565a66, deep: 0x3f434e, stone: 0x6a6f7c, grass: 0x7a7468, tip: 0x9a927f, dark: 0.74, lava: true },
+  foundry: { sky: [0x1c1414, 0x3a2420], sun: 0x3a2420, far: 0x2b1d1b, mid: 0x261a19, near: 0x201615, fog: 0.04, soil: 0x63504a, deep: 0x483a37, stone: 0x7a635a, grass: 0x8a6a52, tip: 0xb08a66, dark: 0.6, lava: true },
+  forge: { sky: [0x1c1212, 0x5a2a1e], sun: 0xffa050, far: 0x3a221e, mid: 0x301c1a, near: 0x261615, fog: 0.06, soil: 0x5c4a48, deep: 0x433635, stone: 0x745c56, grass: 0x8a6450, tip: 0xc08a60, dark: 0.18, lava: true },
   dusk: { sky: [0x3a2f55, 0xd9826b], sun: 0xffd9a8, far: 0x6d5570, mid: 0x553f5c, near: 0x3a2d48, fog: 0.16, soil: 0x45394a, deep: 0x322a38, stone: 0x5a4b5e, grass: 0x6d8a52, tip: 0xa0b463 },
 };
 
-const none = { bells: [], enemies: [], items: [], gates: [], chimes: [], mushrooms: [], signs: [], triggers: [], decor: [] };
+const none = { bells: [], enemies: [], items: [], gates: [], chimes: [], mushrooms: [], signs: [], triggers: [], decor: [], cracks: [], rails: [], rocks: [], notes: [], doors: [] };
 
 const village: AreaDef = {
   ...none,
@@ -81,16 +100,18 @@ const village: AreaDef = {
     g.fill(0, 2, 0, 14);
   },
   exits: [{ side: 'right', to: 'forest1', at: { x: 2, row: 17 } }],
+  doors: [{ x: 4, row: 15, to: 'mine1', at: { x: 2, row: 18 }, label: '鉱山へ入る', when: () => has('ch1') }],
   bells: [{ id: 'village', name: 'カンパネ村', x: 44, row: 15 }],
   enemies: [{ kind: 'slime', x: 54, row: 15 }, { kind: 'slime', x: 63, row: 15 }, { kind: 'slime', x: 69, row: 15 }],
   gates: [{ id: 'fog:sword', x: 40, top: 0, bottom: 14, fog: true }, { id: 'fog:olga', x: 86, top: 0, bottom: 14, fog: true }],
   signs: [
     { x: 22, row: 15, key: '← → で移動\nE で調べる・話す', touch: '◀ ▶ で移動\n「調」で調べる・話す' },
     { x: 48, row: 15, key: 'J で剣を振る\n続けて押すと3連撃', touch: '「剣」で攻撃\n続けて押すと3連撃' },
+    { x: 16, row: 15, key: '西:沈んだ鉱山', touch: '西:沈んだ鉱山' },
     { x: 84, row: 15, key: '東:ざわめきの森', touch: '東:ざわめきの森' },
   ],
   decor: [
-    { kind: 'workshop', x: 10, row: 15 }, { kind: 'lamp', x: 18, row: 15 }, { kind: 'house', x: 30, row: 15, tint: 0xb5614c },
+    { kind: 'minedoor', x: 4, row: 15 }, { kind: 'workshop', x: 11, row: 15 }, { kind: 'lamp', x: 18, row: 15 }, { kind: 'house', x: 30, row: 15, tint: 0xb5614c },
     { kind: 'fence', x: 37, row: 15 }, { kind: 'house', x: 58, row: 15, tint: 0x5c8fb0 }, { kind: 'lamp', x: 51, row: 15 },
     { kind: 'house', x: 72, row: 15, tint: 0x7d8f58 }, { kind: 'fence', x: 81, row: 15 },
   ],
@@ -167,7 +188,7 @@ const forest2: AreaDef = {
     g.fill(92, 94, 0, 13);
     // ひびの下の空洞
     g.dig(117, 125, 21, 24);
-    g.fill(121, 122, 18, 20, CRACKED);
+    g.dig(121, 122, 18, 20);
   },
   exits: [{ side: 'left', to: 'forest1', at: { x: 147, row: 12 } }, { side: 'right', to: 'forest3', at: { x: 2, row: 52 } }],
   bells: [{ id: 'f2a', name: '森の深み・縦穴のそば', x: 12, row: 18 }, { id: 'f2b', name: '森の深み・出口', x: 100, row: 18 }],
@@ -183,14 +204,16 @@ const forest2: AreaDef = {
     { id: 'voice:f2a', x: 19, row: 9 }, { id: 'voice:f2b', x: 119, row: 25 },
   ],
   gates: [{ id: 'gate:a', x: 44, top: 14, bottom: 17 }, { id: 'gate:c', x: 38, top: 27, bottom: 29 }, { id: 'gate:d', x: 92, top: 14, bottom: 17 }],
+  cracks: [{ id: 'crack:f2', x0: 121, x1: 122, y0: 18, y1: 20 }],
+  doors: [{ x: 124, row: 25, to: 'mine1', at: { x: 58, row: 28 }, label: '鉱山への抜け道', when: () => true }],
   chimes: [{ x: 41, row: 10, gate: 'gate:a' }, { x: 34, row: 22, gate: 'gate:c' }, { x: 89, row: 9, gate: 'gate:d' }],
   mushrooms: [{ x: 22, row: 18 }],
   signs: [{ x: 41, row: 18, key: 'K で響弾を放つ\n近くの的をねらう', touch: '「響」で響弾を放つ\n近くの的をねらう' }],
   triggers: [
     { flag: 'hint:gate', from: 35, to: 43, lines: HINTS.gate, when: () => !has('resonance') },
-    { flag: 'hint:crack', from: 119, to: 124, lines: HINTS.crack },
+    { flag: 'hint:crack', from: 119, to: 124, lines: HINTS.crack, when: () => !has('quake') },
   ],
-  decor: [{ kind: 'shrine', x: 7, row: 30 }],
+  decor: [{ kind: 'minedoor', x: 124, row: 25 }, { kind: 'shrine', x: 7, row: 30 }],
 };
 
 const forest3: AreaDef = {
@@ -250,9 +273,179 @@ const arena: AreaDef = {
   },
   exits: [{ side: 'left', to: 'forest3', at: { x: 53, row: 10 } }],
   enemies: [{ kind: 'stag', x: 26, row: 16 }],
+  boss: { kind: 'stag', title: '大鹿ヴォルン', flag: 'boss', intro: story.BOSS_INTRO, end: story.BOSS_END, wakeAt: 9 },
 };
 
-export const AREAS: Record<string, AreaDef> = { village, forest1, forest2, forest3, arena };
+// --- 第2章 沈んだ鉱山 ---
+
+const mine1: AreaDef = {
+  ...none,
+  id: 'mine1', name: '沈んだ鉱山', theme: () => 'mine', cols: 130, rows: 30,
+  build(g) {
+    g.fill(0, 129, 0, 29);
+    g.dig(0, 20, 10, 17);
+    g.dig(21, 45, 12, 17);
+    g.dig(46, 60, 12, 21);
+    g.ledge(47, 49, 20);
+    // 底の抜けた縦穴と、途中の隠し穴
+    g.dig(61, 72, 8, 29);
+    g.dig(50, 60, 24, 27);
+    g.ledge(61, 62, 27);
+    g.ledge(65, 66, 24);
+    g.ledge(66, 67, 21);
+    g.ledge(62, 64, 20);
+    g.ledge(67, 69, 18);
+    g.dig(73, 95, 8, 17);
+    g.ledge(84, 86, 15);
+    g.ledge(89, 91, 12);
+    g.fill(92, 95, 10, 11);
+    g.dig(96, 103, 12, 17);
+    g.fill(100, 100, 12, 13);
+    g.dig(104, 129, 8, 17);
+    g.ledge(106, 108, 15);
+    g.ledge(111, 113, 12);
+  },
+  exits: [{ side: 'left', to: 'village', at: { x: 4, row: 15 } }, { side: 'right', to: 'mine2', at: { x: 2, row: 20 } }],
+  bells: [{ id: 'm1a', name: '沈んだ鉱山・入口', x: 8, row: 18 }, { id: 'm1b', name: '沈んだ鉱山・奥', x: 124, row: 18 }],
+  enemies: [
+    { kind: 'bat', x: 28, row: 14 }, { kind: 'skeleton', x: 40, row: 18 }, { kind: 'bug', x: 52, row: 22 }, { kind: 'bug', x: 57, row: 22 },
+    { kind: 'bat', x: 68, row: 13 }, { kind: 'skeleton', x: 80, row: 18 }, { kind: 'bug', x: 92, row: 18 },
+    { kind: 'skeleton', x: 110, row: 18 }, { kind: 'bug', x: 116, row: 18 }, { kind: 'bat', x: 119, row: 12 },
+  ],
+  items: [{ id: 'heart:m1', x: 51, row: 28 }, { id: 'voice:m1a', x: 95, row: 10 }, { id: 'gold:m1', x: 112, row: 12 }],
+  gates: [{ id: 'gate:m1', x: 100, top: 14, bottom: 17 }],
+  doors: [{ x: 58, row: 28, to: 'forest2', at: { x: 124, row: 25 }, label: '森への抜け道', when: () => has('quake') }],
+  chimes: [{ x: 91, row: 9, gate: 'gate:m1' }],
+  rocks: [{ x: 24, row: 12 }, { x: 33, row: 12 }, { x: 36, row: 12 }, { x: 77, row: 8 }, { x: 106, row: 8 }],
+  signs: [{ x: 21, row: 18, key: '落石注意\n天井のひびを見よ', touch: '落石注意\n天井のひびを見よ' }],
+  notes: [{ x: 105, row: 18, label: '採掘記録を読む', lines: story.NOTES.m1 }],
+  triggers: [
+    { flag: 'hint:skeleton', from: 33, to: 38, lines: HINTS.skeleton },
+    { flag: 'hint:bug', from: 45, to: 48, lines: HINTS.bug },
+  ],
+  decor: [
+    { kind: 'lantern', x: 4, row: 18 }, { kind: 'beam', x: 12, row: 18 }, { kind: 'lantern', x: 17, row: 18 }, { kind: 'beam', x: 30, row: 18 },
+    { kind: 'lantern', x: 43, row: 18 }, { kind: 'crystal', x: 55, row: 22 }, { kind: 'crystal', x: 54, row: 28 }, { kind: 'minedoor', x: 58, row: 28 }, { kind: 'lantern', x: 74, row: 18 },
+    { kind: 'beam', x: 82, row: 18 }, { kind: 'crystal', x: 93, row: 10 }, { kind: 'lantern', x: 98, row: 18 }, { kind: 'beam', x: 108, row: 18 },
+    { kind: 'crystal', x: 115, row: 18 }, { kind: 'lantern', x: 127, row: 18 },
+  ],
+};
+
+const mine2: AreaDef = {
+  ...none,
+  id: 'mine2', name: 'トロッコ坑道', theme: () => 'mine', cols: 190, rows: 30,
+  build(g) {
+    g.fill(0, 189, 0, 29);
+    g.dig(0, 18, 12, 19);
+    g.dig(19, 121, 10, 19);
+    for (const [a, b] of [[30, 35], [56, 61], [90, 95]]) g.dig(a, b, 20, 29);
+    g.fill(45, 47, 19, 19, THORN);
+    g.fill(72, 79, 19, 19);
+    g.fill(105, 107, 19, 19, THORN);
+    g.dig(122, 150, 8, 19);
+    // ひびの下の旧坑道
+    g.dig(138, 140, 20, 21);
+    g.dig(126, 189, 22, 27);
+    g.ledge(140, 140, 22);
+    g.ledge(141, 143, 25);
+    g.dig(108, 122, 22, 27);
+    g.dig(123, 125, 22, 27);
+  },
+  exits: [{ side: 'left', to: 'mine1', at: { x: 127, row: 18 } }, { side: 'right', to: 'mine3', at: { x: 2, row: 16 } }],
+  bells: [
+    { id: 'm2a', name: 'トロッコ坑道・乗り場', x: 6, row: 20 }, { id: 'm2b', name: 'トロッコ坑道・終点', x: 126, row: 20 },
+    { id: 'm2c', name: '旧坑道の出口', x: 183, row: 28 },
+  ],
+  enemies: [
+    { kind: 'bat', x: 52, row: 15 }, { kind: 'bat', x: 100, row: 15 }, { kind: 'golem', x: 137, row: 20 },
+    { kind: 'skeleton', x: 150, row: 28 }, { kind: 'skeleton', x: 158, row: 28 }, { kind: 'bug', x: 154, row: 28 },
+    { kind: 'golem', x: 170, row: 28 }, { kind: 'bug', x: 176, row: 28 },
+  ],
+  items: [
+    { id: 'quake', x: 147, row: 20 }, { id: 'voice:m2a', x: 59, row: 18 }, { id: 'heart:m2', x: 110, row: 28 }, { id: 'gold:m2', x: 164, row: 28 },
+  ],
+  cracks: [{ id: 'crack:m2a', x0: 138, x1: 140, y0: 20, y1: 21 }, { id: 'crack:m2b', x0: 123, x1: 125, y0: 22, y1: 27 }],
+  rails: [{ from: 13, to: 118, row: 20 }],
+  rocks: [{ x: 148, row: 22 }, { x: 161, row: 22 }, { x: 166, row: 22 }],
+  signs: [{ x: 10, row: 20, key: 'トロッコは止まらない\n穴は Space で跳べ', touch: 'トロッコは止まらない\n穴は「跳」で跳べ' }],
+  notes: [{ x: 130, row: 20, label: '採掘記録を読む', lines: story.NOTES.m2 }],
+  triggers: [
+    { flag: 'hint:golem', from: 128, to: 132, lines: HINTS.golem },
+    { flag: 'hint:quake', from: 134, to: 142, lines: HINTS.quake, when: () => has('quake') && !has('crack:m2a') },
+  ],
+  decor: [
+    { kind: 'lantern', x: 3, row: 20 }, { kind: 'beam', x: 15, row: 20 }, { kind: 'lantern', x: 28, row: 20 }, { kind: 'lantern', x: 37, row: 20 }, { kind: 'crystal', x: 43, row: 20 },
+    { kind: 'lantern', x: 54, row: 20 }, { kind: 'lantern', x: 63, row: 20 }, { kind: 'beam', x: 68, row: 20 }, { kind: 'lantern', x: 76, row: 19 }, { kind: 'lantern', x: 88, row: 20 },
+    { kind: 'lantern', x: 97, row: 20 }, { kind: 'crystal', x: 103, row: 20 }, { kind: 'lantern', x: 112, row: 20 }, { kind: 'lantern', x: 122, row: 20 }, { kind: 'crystal', x: 134, row: 20 },
+    { kind: 'shrine', x: 147, row: 20 }, { kind: 'crystal', x: 116, row: 28 }, { kind: 'crystal', x: 131, row: 28 }, { kind: 'lantern', x: 146, row: 28 }, { kind: 'beam', x: 156, row: 28 },
+    { kind: 'crystal', x: 168, row: 28 }, { kind: 'lantern', x: 180, row: 28 }, { kind: 'lantern', x: 187, row: 28 },
+  ],
+};
+
+const mine3: AreaDef = {
+  ...none,
+  id: 'mine3', name: '古い鋳造所', theme: () => 'foundry', cols: 100, rows: 38,
+  build(g) {
+    g.fill(0, 99, 0, 37);
+    g.dig(0, 30, 8, 15);
+    g.dig(26, 28, 16, 17);
+    g.dig(8, 55, 18, 25);
+    g.ledge(28, 28, 18);
+    g.ledge(28, 30, 21);
+    g.ledge(31, 33, 23);
+    g.fill(43, 45, 25, 25, THORN);
+    g.dig(56, 56, 22, 25);
+    g.dig(57, 90, 8, 25);
+    // ひびの下の遺声
+    g.dig(60, 62, 26, 27);
+    g.dig(57, 72, 28, 33);
+    g.ledge(62, 62, 28);
+    g.ledge(63, 64, 31);
+    g.fill(67, 69, 25, 25, THORN);
+    g.fill(76, 81, 25, 25, THORN);
+    g.ledge(71, 74, 23);
+    g.ledge(77, 80, 20);
+    g.fill(84, 90, 17, 25);
+    g.ledge(70, 73, 17);
+    // 二段ジャンプを覚えてから届く遺声
+    g.ledge(64, 66, 11);
+    g.dig(91, 99, 9, 16);
+  },
+  exits: [{ side: 'left', to: 'mine2', at: { x: 187, row: 28 } }, { side: 'right', to: 'arena2', at: { x: 3, row: 16 } }],
+  bells: [{ id: 'm3a', name: '古い鋳造所・入口', x: 6, row: 16 }, { id: 'm3b', name: '古い鋳造所・大炉の前', x: 94, row: 17 }],
+  enemies: [
+    { kind: 'bug', x: 14, row: 16 }, { kind: 'golem', x: 21, row: 16 }, { kind: 'skeleton', x: 15, row: 26 }, { kind: 'bug', x: 34, row: 26 },
+    { kind: 'skeleton', x: 39, row: 26 }, { kind: 'skeleton', x: 50, row: 26 }, { kind: 'golem', x: 73, row: 26 },
+    { kind: 'bat', x: 69, row: 18 }, { kind: 'bat', x: 82, row: 14 }, { kind: 'skeleton', x: 88, row: 17 },
+  ],
+  items: [{ id: 'own:steel', x: 10, row: 26 }, { id: 'voice:m3b', x: 70, row: 34 }, { id: 'voice:m3a', x: 65, row: 11 }, { id: 'xp:m3', x: 58, row: 34 }],
+  gates: [{ id: 'gate:m3', x: 56, top: 22, bottom: 25 }],
+  chimes: [{ x: 48, row: 20, gate: 'gate:m3' }],
+  cracks: [{ id: 'crack:m3a', x0: 26, x1: 28, y0: 16, y1: 17 }, { id: 'crack:m3b', x0: 60, x1: 62, y0: 26, y1: 27 }],
+  rocks: [{ x: 12, row: 8 }, { x: 32, row: 18 }, { x: 53, row: 18 }],
+  notes: [{ x: 18, row: 26, label: '鋳造記録を読む', lines: story.NOTES.m3 }],
+  triggers: [{ flag: 'hint:forge', from: 91, to: 97, lines: HINTS.forge, when: () => !has('boss2') }],
+  decor: [
+    { kind: 'lantern', x: 3, row: 16 }, { kind: 'beam', x: 17, row: 16 }, { kind: 'lantern', x: 29, row: 16 }, { kind: 'lantern', x: 12, row: 26 }, { kind: 'furnace', x: 36, row: 26 },
+    { kind: 'lantern', x: 47, row: 26 }, { kind: 'lantern', x: 63, row: 26 }, { kind: 'crystal', x: 66, row: 34 }, { kind: 'lantern', x: 86, row: 17 }, { kind: 'lantern', x: 97, row: 17 },
+  ],
+};
+
+const arena2: AreaDef = {
+  ...none,
+  id: 'arena2', name: '大炉の間', theme: () => 'forge', cols: 36, rows: 20,
+  build(g) {
+    g.fill(0, 35, 0, 19);
+    g.dig(1, 34, 2, 15);
+    g.dig(0, 0, 12, 15);
+  },
+  exits: [{ side: 'left', to: 'mine3', at: { x: 97, row: 17 } }],
+  enemies: [{ kind: 'forge', x: 26, row: 16 }],
+  decor: [{ kind: 'furnace', x: 9, row: 16 }, { kind: 'furnace', x: 27, row: 16 }, { kind: 'lantern', x: 4, row: 16 }, { kind: 'lantern', x: 18, row: 16 }, { kind: 'lantern', x: 32, row: 16 }],
+  boss: { kind: 'forge', title: '炉の巨人バルガ', flag: 'boss2', intro: story.BOSS2_INTRO, end: story.BOSS2_END, wakeAt: 9 },
+};
+
+export const AREAS: Record<string, AreaDef> = { village, forest1, forest2, forest3, arena, mine1, mine2, mine3, arena2 };
 /** ボスの霧を払う、広場に吊られた鐘 */
 export const ARENA_BELLS: Spot[] = [{ x: 9, row: 7 }, { x: 26, row: 7 }];
 

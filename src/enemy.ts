@@ -4,13 +4,14 @@ import type { Grid } from './areas';
 export const INK = 0x16242c;
 
 export interface Target { x: number; feet: number; dead: boolean }
-export interface Blow { damage: number; knockX: number; knockY: number; dir: number }
+export interface Blow { kind: 'sword' | 'echo' | 'quake' | 'blast'; damage: number; knockX: number; knockY: number; dir: number }
 
 /** 敵に共通する、体力・のけぞり・体力バーの扱い */
 export abstract class Enemy {
   readonly box: Phaser.GameObjects.Zone;
   readonly body: Phaser.Physics.Arcade.Body;
   abstract readonly xp: number;
+  gold = 3;
   hp: number;
   alive = true;
   protected g: Phaser.GameObjects.Graphics;
@@ -38,10 +39,15 @@ export abstract class Enemy {
   /** 触れると傷つく状態か */
   get harmful() { return this.alive; }
   get isBoss() { return false; }
+  /** 攻撃が当たる範囲 */
+  areas(): Phaser.Geom.Rectangle[] { const b = this.body; return [new Phaser.Geom.Rectangle(b.x, b.y, b.width, b.height)]; }
+  /** 体のほかに、今触れると傷つく範囲(突きや炎) */
+  hazards(): Phaser.Geom.Rectangle[] { return []; }
 
-  /** 実際に与えたダメージを返す */
+  /** 実際に与えたダメージを返す。防がれたら 0 */
   hit(blow: Blow): number {
-    const damage = Math.max(1, Math.round(blow.damage * this.damageRate()));
+    if (this.blocks(blow)) return 0;
+    const damage = Math.max(1, Math.round(blow.damage * this.damageRate(blow)));
     this.hp -= damage;
     this.flash = 90;
     this.showHp = 2500;
@@ -78,7 +84,8 @@ export abstract class Enemy {
     }
   }
 
-  protected damageRate() { return 1; }
+  protected blocks(_blow: Blow) { return false; }
+  protected damageRate(_blow: Blow) { return 1; }
   protected onHit(_blow: Blow) {}
   protected abstract think(dt: number, target: Target): void;
   protected abstract paint(): void;
@@ -94,4 +101,17 @@ export abstract class Enemy {
     this.g.fillStyle(INK).fillEllipse(x, y, w + 4.5, h + 4.5);
     this.g.fillStyle(color).fillEllipse(x, y, w, h);
   }
+}
+
+/** 名前つきの大きな敵。眠って待ち、会話のあとに目を覚ます */
+export abstract class Boss extends Enemy {
+  onSlam?: (strong: boolean) => void;
+  onWave?: (x: number, dir: number) => void;
+  onRain?: (xs: number[]) => void;
+  /** 戦いの局面が変わったときに、ステージへ知らせる */
+  onPhase?: (name: string) => void;
+  get isBoss() { return true; }
+  abstract get awake(): boolean;
+  abstract wake(): void;
+  get ratio() { return Math.max(0, this.hp / this.maxHp); }
 }

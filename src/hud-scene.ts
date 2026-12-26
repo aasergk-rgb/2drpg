@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { RENDER_SCALE, VIEW_H, VIEW_W } from './config';
+import { ARMORS, WEAPONS } from './gear';
 import { TOUCH_BUTTONS, type Action, type Controls } from './controls';
 import { settings, toggle } from './settings';
 import { sound } from './sound';
@@ -19,10 +20,12 @@ export class HudScene extends Phaser.Scene {
   private controls!: Controls;
   private bars!: Phaser.GameObjects.Graphics;
   private level!: Phaser.GameObjects.Text;
+  private gold!: Phaser.GameObjects.Text;
   private goal!: Phaser.GameObjects.Text;
   private pads!: Phaser.GameObjects.Graphics;
   private padLabels: Phaser.GameObjects.Text[] = [];
   private menuButton!: Phaser.GameObjects.Text;
+  private spell!: Phaser.GameObjects.Text;
   private hint!: Phaser.GameObjects.Text;
   private bossName!: Phaser.GameObjects.Text;
 
@@ -53,6 +56,8 @@ export class HudScene extends Phaser.Scene {
 
     this.bars = this.add.graphics();
     this.level = label(this, 20, 74, '', 14).setOrigin(0, 0.5);
+    this.spell = label(this, 0, 52, '', 13, '#ffe3a0').setOrigin(0, 0.5);
+    this.gold = label(this, 184, 74, '', 14, '#ffe3a0').setOrigin(0, 0.5);
     this.goal = label(this, VIEW_W / 2, 24, '', 14, '#ffe9b8');
     this.bossName = label(this, VIEW_W / 2, VIEW_H - 48, '', 16).setVisible(false);
     this.pads = this.add.graphics();
@@ -72,7 +77,7 @@ export class HudScene extends Phaser.Scene {
     this.talkMark = this.add.text(VIEW_W - 146, TALK_Y + 114, '▼', { ...plain, fontSize: 16, color: '#ffd872' });
     this.talkBox = this.add.container(0, 0, [box, this.talkName, this.talkText, this.talkMark]).setDepth(100).setVisible(false);
 
-    this.controls.enabled = (a: Action) => (a === 'attack' ? has('sword') : a === 'magic' ? has('resonance') : a === 'interact' ? !!this.prompt_ : true);
+    this.controls.enabled = (a: Action) => (a === 'attack' ? has('sword') : a === 'magic' ? has('resonance') : a === 'swap' ? has('quake') : a === 'interact' ? !!this.prompt_ : true);
     const move = (p: Phaser.Input.Pointer) => {
       if (!p.wasTouch) return;
       this.registry.set('touch', true);
@@ -95,6 +100,8 @@ export class HudScene extends Phaser.Scene {
     this.drawBars();
     this.goal.setText(this.boss ? '' : `目的:${objective()}`);
     this.level.setText(`Lv ${state.level}`);
+    this.spell.setText(has('quake') ? (state.spell === 'quake' ? '震波' : '響弾') : '').setX(32 + maxMp() * 1.7);
+    this.gold.setText(has('ch1') || state.gold ? `${state.gold}` : '');
     this.menuButton.setVisible(!this.busy);
     this.hint.setText(!touch && this.prompt_ && !this.busy ? `E ${this.prompt_}` : '');
     this.drawPads(touch && !this.busy);
@@ -234,12 +241,33 @@ export class HudScene extends Phaser.Scene {
         + `遺声 ${voices()} / ${VOICE_TOTAL}  時間 ${playTime()}`,
       options: [
         { label: 'つづける', act: () => {} },
-        { label: `音:${settings.sound ? 'オン' : 'オフ'}`, act: flip('sound', 1) },
-        { label: `画面の揺れ:${settings.shake ? 'オン' : 'オフ'}`, act: flip('shake', 2) },
+        { label: '装備', note: `${WEAPONS.find((w) => w.id === state.weapon)?.name} / ${ARMORS.find((a) => a.id === state.armor)?.name}`, act: () => this.openGear() },
+        { label: `音:${settings.sound ? 'オン' : 'オフ'}`, act: flip('sound', 2) },
+        { label: `画面の揺れ:${settings.shake ? 'オン' : 'オフ'}`, act: flip('shake', 3) },
         { label: 'タイトルへ戻る', note: '最後に鳴らした鐘から再開します', act: () => this.toTitle() },
       ],
       cancel: () => {},
     }, cursor);
+  }
+
+  private openGear() {
+    const owned = <T extends { id: string }>(list: T[]) => list.filter((g, i) => i === 0 || has(`own:${g.id}`));
+    const wear = (kind: 'weapon' | 'armor', id: string) => () => {
+      state[kind] = id;
+      state.hp = Math.min(state.hp, maxHp());
+      save();
+      this.openGear();
+    };
+    const mark = (on: boolean) => (on ? '● ' : '');
+    this.choose({
+      title: '装備', body: '選ぶと身につけます(● が今の装備)',
+      options: [
+        ...owned(WEAPONS).map((w) => ({ label: mark(state.weapon === w.id) + w.name, note: w.note, act: wear('weapon', w.id) })),
+        ...owned(ARMORS).map((a) => ({ label: mark(state.armor === a.id) + a.name, note: a.note, act: wear('armor', a.id) })),
+        { label: 'もどる', act: () => this.openMenu(1) },
+      ],
+      cancel: () => this.openMenu(1),
+    });
   }
 
   toTitle() {
@@ -281,6 +309,7 @@ export class HudScene extends Phaser.Scene {
     };
     if (has('resonance')) bar(20, 48, maxMp() * 1.7, 9, state.mp / maxMp(), 0xf3bd4c);
     bar(72, 71, 74, 5, state.xp / xpToNext(), 0x8fd0c8);
+    if (this.gold.text) g.fillStyle(INK).fillCircle(170, 74, 8.5).fillStyle(0xf3bd4c).fillCircle(170, 74, 6.5).fillStyle(0xfff0c0).fillCircle(170, 74, 2.6);
     this.bossName.setVisible(!!this.boss).setText(this.boss?.name ?? '');
     if (this.boss) bar(VIEW_W / 2 - 220, VIEW_H - 32, 440, 11, this.boss.ratio, 0xd9503f);
   }
@@ -290,6 +319,7 @@ export class HudScene extends Phaser.Scene {
     TOUCH_BUTTONS.forEach((b, i) => {
       const show = on && this.controls.enabled(b.action);
       this.padLabels[i].setVisible(show);
+      if (b.action === 'magic') this.padLabels[i].setText(state.spell === 'quake' ? '震' : '響');
       if (!show) return;
       const down = this.controls.isDown(b.action);
       g.fillStyle(down ? 0xffd872 : INK, down ? 0.5 : 0.35).fillCircle(b.x, b.y, b.r);

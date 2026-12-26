@@ -1,6 +1,10 @@
+import { armorOf, weaponOf } from './gear';
+
 /** 進行状況。変わるたびに保存するので、いつ閉じても続きから遊べる */
 
 export type Stat = 'life' | 'sword' | 'magic';
+
+export type Spell = 'echo' | 'quake';
 
 export interface Place { area: string; x: number; y: number }
 
@@ -16,6 +20,10 @@ export interface GameState {
   respawn: Place;
   time: number;
   defeated: number;
+  gold: number;
+  spell: Spell;
+  weapon: string;
+  armor: string;
 }
 
 const KEY = 'zankyo-save';
@@ -33,6 +41,10 @@ const fresh = (): GameState => ({
   respawn: { area: 'village', x: 26.5 * 32, y: 15 * 32 },
   time: 0,
   defeated: 0,
+  gold: 0,
+  spell: 'echo',
+  weapon: 'tongue',
+  armor: 'cloth',
 });
 
 export let state = fresh();
@@ -42,6 +54,8 @@ function read(): GameState | undefined {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (s?.version === 1 && Array.isArray(s.flags) && s.respawn?.area) {
       const base = fresh();
+      // 第1章だけを終えた古いデータには、お金の代わりを渡す
+      if (s.gold === undefined && s.flags.includes('ch1')) base.gold = 100;
       return { ...base, ...s, stats: { ...base.stats, ...s.stats } };
     }
   } catch { /* 壊れた保存データや、保存できない環境では新しく始める */ }
@@ -49,6 +63,8 @@ function read(): GameState | undefined {
 }
 
 export const hasSave = () => !!read();
+/** 読みこむ前に、保存データの旗を確かめる */
+export const savedFlag = (flag: string) => !!read()?.flags.includes(flag);
 export function newGame() { state = fresh(); }
 export function loadGame() { state = read() ?? fresh(); }
 export function save() {
@@ -63,9 +79,9 @@ export function setFlag(flag: string) {
 const countFlags = (prefix: string) => state.flags.filter((f) => f.startsWith(prefix)).length;
 
 export const voices = () => countFlags('voice:');
-export const maxHp = () => 5 + state.stats.life + countFlags('heart:');
+export const maxHp = () => 5 + state.stats.life + countFlags('heart:') + armorOf(state.armor).hearts;
 export const maxMp = () => 60 + state.stats.magic * 15;
-export const swordPower = () => 1 + state.stats.sword * 0.15;
+export const swordPower = () => (1 + state.stats.sword * 0.15) * weaponOf(state.weapon).power;
 export const magicPower = () => 1 + state.stats.magic * 0.3;
 export const xpToNext = () => Math.round(20 * state.level ** 1.5);
 
