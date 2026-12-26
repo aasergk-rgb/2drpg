@@ -129,6 +129,14 @@ export function icons(scene: Phaser.Scene) {
     c.fillStyle = vertical(c, -18, 18, [0, '#2c3c62'], [1, '#111830']); c.fill(oval(0, 0, 18.2));
     for (const y of [-6, 0, 6]) line(c, `M-8,${y} H8`, 0xf6dc9c, 2.2);
   });
+  at('ui-pack', 28, (c) => {
+    c.save(); c.shadowColor = 'rgba(6,8,20,.7)'; c.shadowBlur = 8; c.shadowOffsetY = 2; c.fillStyle = goldLine(c, -20, 20); c.fill(oval(0, 0, 20)); c.restore();
+    c.fillStyle = vertical(c, -18, 18, [0, '#2c3c62'], [1, '#111830']); c.fill(oval(0, 0, 18.2));
+    line(c, 'M-4,-6 C-4,-12 4,-12 4,-6', 0xf6dc9c, 2);
+    shape(c, 'M-8,-6 H8 C10.4,0 10.4,6 8.6,10 H-8.6 C-10.4,6 -10.4,0 -8,-6Z', 0xb47a46, { rim: 1.3 });
+    shape(c, 'M-8.4,-6.4 H8.4 C9,-1 5,2 0,2 C-5,2 -9,-1 -8.4,-6.4Z', 0xcf9458, { rim: 1 });
+    shape(c, rrect(-2, 0, 4, 4.6, 1), 0xf6dc9c, { rim: 0.4 });
+  });
   for (const on of [false, true]) at(`ui-pad${on ? '-on' : ''}`, 60, (c) => {
     const g = c.createRadialGradient(0, -14, 8, 0, 0, 52);
     if (on) { g.addColorStop(0, 'rgba(255,226,150,.75)'); g.addColorStop(1, 'rgba(214,140,50,.55)'); } else { g.addColorStop(0, 'rgba(70,92,140,.34)'); g.addColorStop(1, 'rgba(10,15,34,.52)'); }

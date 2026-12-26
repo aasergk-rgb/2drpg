@@ -16,6 +16,8 @@ import { Harpy } from './harpy';
 import type { HudScene } from './hud-scene';
 import { Figure } from './people';
 import { buildCollision, clearBaked, drawBackground, drawCrack, drawTerrain } from './level';
+import { SHOTS, twist } from './giants';
+import { explore } from './pack';
 import { Player } from './player';
 import { Chime, Gate, Item, Mushroom, Rock, drawCart } from './props';
 import { settings } from './settings';
@@ -30,7 +32,7 @@ import {
 import * as story from './story';
 import { Sylphe } from './sylphe';
 import { FONT, icons, spirit, wing } from './ui';
-import { Rig, halo, lightImage, texture } from './paint';
+import { type Ctx, Rig, halo, lightImage, texture } from './paint';
 import { altar, lectern, signboard } from './wares';
 import { Choir } from './choir';
 import { GreatBell } from './great-bell';
@@ -107,6 +109,7 @@ export class StageScene extends Phaser.Scene {
   private altar?: Phaser.GameObjects.Image;
   private shadows!: Phaser.GameObjects.Graphics;
   private dropFaces: Phaser.GameObjects.Image[] = [];
+  private shotFaces: Phaser.GameObjects.Image[] = [];
   private fx!: Phaser.GameObjects.Graphics;
   private nono!: Phaser.GameObjects.Graphics;
   private nonoAt = { x: 0, y: 0 };
@@ -247,6 +250,7 @@ export class StageScene extends Phaser.Scene {
     this.altar = undefined;
     this.shadows = this.add.graphics().setDepth(13);
     this.dropFaces = [];
+    this.shotFaces = [];
     icons(this);
     this.nonoAt = { x: this.spawn.x - 30, y: this.spawn.y - 60 };
     this.refreshPeople();
@@ -396,8 +400,11 @@ export class StageScene extends Phaser.Scene {
     const p = this.player;
     if (!this.leaving) {
       state.time += dt;
+      Object.assign(this.hud.pack.here, { area: this.area.id === 'epilogue' ? 'village' : this.area.id, x: p.x, y: p.feet });
+      explore(this.area.id, p.x, p.feet);
       const pressed = this.controls.takePressed();
       if (pressed.has('menu')) { this.hud.openMenu(); return; }
+      if (pressed.has('pack') || pressed.has('map')) { this.hud.pack.open(pressed.has('pack') ? 'gear' : 'map'); return; }
       if (pressed.has('swap') && has('quake')) {
         const known = SPELL_ORDER.filter((s) => s === 'echo' || has(s));
         state.spell = known[(known.indexOf(state.spell) + 1) % known.length];
@@ -613,7 +620,7 @@ export class StageScene extends Phaser.Scene {
             g.buy();
             setFlag(`own:${g.id}`);
             sound.treasure();
-            this.hud.say([`「${g.name}」を買って、身につけた。\n装備はメニューで替えられる。`], () => this.openShop());
+            this.hud.say([`「${g.name}」を買って、身につけた。\n持ち物で替えられる。`], () => this.openShop());
           },
         })),
         ...(state.charms < RESCUE.max ? [{
@@ -1298,7 +1305,7 @@ export class StageScene extends Phaser.Scene {
       const w = weaponOf(it.id.slice(4));
       state.weapon = w.id;
       save();
-      this.hud.say([`「${w.name}」を手に入れた!\n${w.note}。装備はメニューで替えられる。`]);
+      this.hud.say([`「${w.name}」を手に入れた!\n${w.note}。持ち物で替えられる。`]);
     } else if (it.id.startsWith('voice:')) {
       sound.bell(659, 3, 0.4);
       this.hud.say([...(story.VOICES[it.id] ?? []), `遺声を見つけた(${voices()}個目)`]);
@@ -1528,6 +1535,30 @@ export class StageScene extends Phaser.Scene {
     }
   }
 
+
+  /** 敵の弾と、床を走る波 */
+  private drawShots() {
+    let n = 0;
+    const next = (key: string, r: number, draw: (c: Ctx) => void) => {
+      const f = this.shotFaces[n++] ??= this.add.image(0, 0, 'ui-coin').setDepth(this.fx.depth);
+      return f.setTexture(texture(this, `shot-${key}`, r * 2, r * 2, 3, (c) => { c.translate(r, r); draw(c); })).setVisible(true).setRotation(0).setFlipX(false).setScale(1 / 3).setAlpha(1);
+    };
+    for (const s of this.shots) {
+      const key = s.kind ?? 'feather', { r, draw } = SHOTS[key] ?? SHOTS.feather, f = next(key, r, draw);
+      if (key === 'toll') f.setPosition(s.x, s.y).setScale((1 + Math.sin(this.clock / 60) * 0.12) / 3);
+      else if (key === 'note') f.setPosition(s.x, s.y + Math.sin(this.clock / 90 + s.vx) * 2).setRotation(Math.sin(this.clock / 130 + s.vx) * 0.2);
+      else f.setPosition(s.x, s.y).setRotation(Math.atan2(s.vy, s.vx));
+    }
+    for (const w of this.waves) {
+      if (w.wind) {
+        for (let i = 0; i < 7; i++) next('twist', 36, twist).setPosition(w.x + Math.sin(this.clock / 90 + i * 0.9) * 6, w.y - 5 - i * 12).setScale((0.36 + i * 0.16) / 3, (0.8 + i * 0.06) / 3).setAlpha(0.92 - i * 0.05);
+        continue;
+      }
+      next('wave', SHOTS.wave.r, SHOTS.wave.draw).setPosition(w.x, w.y - 18 - Math.abs(Math.sin(this.clock / 60)) * 3).setFlipX(w.dir < 0).setScale(1 / 3, (1 + Math.sin(this.clock / 40) * 0.1) / 3);
+    }
+    for (; n < this.shotFaces.length; n++) this.shotFaces[n].setVisible(false);
+  }
+
   private drawEffects() {
     const g = this.fx.clear();
     for (const b of this.echoes) {
@@ -1545,41 +1576,7 @@ export class StageScene extends Phaser.Scene {
       halo(g, b.x, b.y, 30 + pulse * 2, 0xffb84a, 0.7);
       g.fillStyle(0xffd872).fillCircle(b.x, b.y, 8.4).fillStyle(0xfffbe8).fillCircle(b.x + Math.cos(a) * 1.6, b.y + Math.sin(a) * 1.6, 5.6);
     }
-    for (const s of this.shots) {
-      const d = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / d, uy = s.vy / d;
-      const at = (al: number, si: number) => ({ x: s.x + ux * al - uy * si, y: s.y + uy * al + ux * si });
-      if (s.kind === 'toll') {
-        const r = 9 + Math.sin(this.clock / 60) * 1.5;
-        g.fillStyle(0xffd872, 0.28).fillCircle(s.x, s.y, 17).lineStyle(8, 0x16242c).strokeCircle(s.x, s.y, r).lineStyle(4.5, 0xffc04a).strokeCircle(s.x, s.y, r).fillStyle(0xfff3cf).fillCircle(s.x, s.y, 3.4);
-      } else if (s.kind === 'note') {
-        const y = s.y + Math.sin(this.clock / 90 + s.vx) * 2;
-        g.fillStyle(0xffc4da, 0.3).fillCircle(s.x, y, 15);
-        g.fillStyle(0x16242c).fillEllipse(s.x - 2, y + 4, 17, 13).fillRect(s.x + 2, y - 17, 7, 21).fillTriangle(s.x + 5, y - 18, s.x + 17, y - 9, s.x + 5, y - 7);
-        g.fillStyle(0xff9ac0).fillEllipse(s.x - 2, y + 4, 12, 8.5).fillRect(s.x + 4, y - 15, 3, 18).fillTriangle(s.x + 6, y - 15, s.x + 13, y - 10, s.x + 6, y - 9.5);
-      } else if (s.kind === 'arrow') {
-        const a = at(-24, 0), b = at(9, 0);
-        g.lineStyle(6, 0x16242c).lineBetween(a.x, a.y, b.x, b.y).lineStyle(3, 0xe9dcc0).lineBetween(a.x, a.y, b.x, b.y);
-        g.fillStyle(0x16242c).fillPoints([at(5, -6), at(19, 0), at(5, 6)], true).fillStyle(0xff9a5a).fillPoints([at(7, -3.5), at(15, 0), at(7, 3.5)], true);
-      } else {
-        g.fillStyle(0x16242c).fillPoints([at(-18, 0), at(-4, -8), at(15, 0), at(-4, 8)], true);
-        g.fillStyle(0xff9a7a).fillPoints([at(-14, 0), at(-4, -5), at(11, 0), at(-4, 5)], true);
-        const a = at(-14, 0), b = at(9, 0);
-        g.lineStyle(1.5, 0xfff0e4).lineBetween(a.x, a.y, b.x, b.y);
-      }
-    }
-    for (const w of this.waves) {
-      if (w.wind) {
-        for (let i = 0; i < 6; i++) {
-          const r = 10 + i * 5, y = w.y - 6 - i * 13, dx = Math.sin(this.clock / 90 + i * 0.9) * 5;
-          g.lineStyle(8, 0x16242c, 0.8).strokeEllipse(w.x + dx, y, r * 2, 11).lineStyle(4.5, i % 2 ? 0xbfe3e2 : 0xf2fbf9).strokeEllipse(w.x + dx, y, r * 2, 11);
-        }
-        continue;
-      }
-      const y = w.y, h = 26 + Math.sin(this.clock / 40) * 4;
-      g.fillStyle(0x16242c).fillTriangle(w.x - 26, y, w.x + 26, y, w.x + w.dir * 12, y - h - 5);
-      g.fillStyle(0xd8b79a).fillTriangle(w.x - 21, y, w.x + 21, y, w.x + w.dir * 11, y - h);
-      g.fillStyle(0xf6e4cc, 0.7).fillCircle(w.x - w.dir * 22, y - 6, 7).fillCircle(w.x - w.dir * 38, y - 4, 4);
-    }
+    this.drawShots();
     while (this.dropFaces.length < this.drops.length) this.dropFaces.push(this.add.image(0, 0, 'ui-coin').setDepth(42));
     this.dropFaces.forEach((face, i) => {
       const d = this.drops[i];

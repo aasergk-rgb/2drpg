@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { KNIGHT } from './config';
-import { type Blow, Enemy, INK, type Target } from './enemy';
+import { KNIGHT_ART } from './foes';
+import { type Blow, Enemy, type Target } from './enemy';
 import { hasFloor } from './level';
+import { Rig, halo, star } from './paint';
 import { sound } from './sound';
 
 /** 鐘守の騎士。大盾で正面を守り、槍で突進する。震波か鎖で構えを崩せる */
@@ -13,6 +15,8 @@ export class Knight extends Enemy {
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, KNIGHT.width, KNIGHT.height, KNIGHT.hp);
+    this.rig = new Rig(scene, 'knight', KNIGHT_ART, ['cape', 'side', 'legB', 'leg', 'body', 'helm', 'lance', 'pauldron', 'shield'], 3.2);
+    this.rig.root.setDepth(20);
     this.body.setGravityY(KNIGHT.gravity).setMaxVelocityY(700);
   }
   get harmful() { return this.alive && this.mode !== 'stagger' && this.mode !== 'rest'; }
@@ -76,32 +80,20 @@ export class Knight extends Enemy {
   }
 
   protected paint() {
-    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1);
-    const white = this.flash > 0, c = (n: number) => (white ? 0xffffff : n);
-    const plate = c(0x8f98b4), dark = c(0x4a5488), gold = c(0xe5c468);
-    const { mode } = this, down = mode === 'stagger' ? 5 : mode === 'rest' ? 2 : 0;
-    const step = mode === 'guard' ? Math.sin(this.clock / 170) * 5 : mode === 'dash' ? Math.sin(this.clock / 45) * 11 : 4;
-    this.limb(-4, -18, -5 - step, -4, 7, plate);
-    this.limb(4, -18, 5 + step, -4, 7, plate);
-    // 鐘の紋の外套
-    g.fillStyle(INK).fillPoints([{ x: -4, y: -47 + down }, { x: -25, y: -10 }, { x: -6, y: -9 }], true);
-    g.fillStyle(dark).fillPoints([{ x: -5, y: -44 + down }, { x: -21, y: -12 }, { x: -7, y: -12 }], true);
-    this.blob(0, -31 + down, 27, 30, plate);
-    g.fillStyle(dark).fillRect(-5, -43 + down, 11, 25).fillStyle(gold).fillTriangle(-3, -27 + down, 5, -27 + down, 1, -38 + down);
-    this.blob(2, -51 + down, 23, 23, plate);
-    g.fillStyle(INK).fillRect(3, -54 + down, 11, 4);
-    g.fillStyle(mode === 'aim' || mode === 'raise' ? 0xff7a4a : 0xffe3a0).fillRect(5, -53 + down, 7, 2);
-    g.fillStyle(INK).fillTriangle(-8, -61 + down, 6, -62 + down, -8, -75 + down).fillStyle(gold).fillTriangle(-6, -62 + down, 3, -63 + down, -6, -71 + down);
-    const out = mode === 'thrust' || mode === 'dash' ? 24 : mode === 'raise' || mode === 'aim' ? -16 : 2, ly = -30 + down;
-    g.fillStyle(INK).fillRect(-14 + out, ly - 4, 62, 8).fillTriangle(48 + out, ly - 8, 48 + out, ly + 8, 68 + out, ly);
-    g.fillStyle(c(0xb98a56)).fillRect(-12 + out, ly - 2, 60, 4).fillStyle(c(0xdde4ea)).fillTriangle(49 + out, ly - 5, 49 + out, ly + 5, 63 + out, ly);
-    const open = this.open, sx = open ? -15 : 17;
-    g.fillStyle(INK).fillRoundedRect(sx - (open ? 6 : 9), -49 + down, open ? 12 : 18, 44, 6);
-    g.fillStyle(dark).fillRoundedRect(sx - (open ? 4 : 7), -47 + down, open ? 8 : 14, 40, 5);
-    g.fillStyle(gold).fillRect(sx - 1.5, -45 + down, 3, 36).fillCircle(sx, -28 + down, open ? 3 : 4.5);
-    if (mode === 'stagger') for (let i = 0; i < 3; i++) {
-      const a = this.clock / 210 + i * 2.1;
-      g.fillStyle(0xffd872).fillCircle(Math.cos(a) * 17, -72 + Math.sin(a) * 4, 3);
-    }
+    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1), r = this.rig!, { mode } = this;
+    const down = mode === 'stagger' ? 5 : mode === 'rest' ? 2 : 0, dash = mode === 'dash', walk = mode === 'guard' && Math.abs(this.body.velocity.x) > 4;
+    const beat = this.clock / (dash ? 45 : 170), step = dash ? Math.sin(beat) * 38 : walk ? Math.sin(beat) * 20 : 12, b = walk || dash ? Math.abs(Math.cos(beat)) * 1.2 : Math.sin(this.clock / 540) * 0.7;
+    const lean = dash ? 16 : mode === 'thrust' ? 9 : mode === 'aim' ? -5 : mode === 'raise' ? -8 : mode === 'stagger' ? -12 : 0, y = -18 + down - b, rad = (lean * Math.PI) / 180;
+    const on = (px: number, py: number) => ({ x: px * Math.cos(rad) - py * Math.sin(rad), y: y + px * Math.sin(rad) + py * Math.cos(rad) });
+    r.put('leg', 4, -14.6 + down * 0.4, -step).put('legB', -4, -14.6 + down * 0.4, step);
+    const cp = on(-6, -23), n = on(1, -25);
+    r.put('cape', cp.x, cp.y, 4 + (dash ? 42 : 0) + Math.sin(this.clock / 260) * 4).put('body', 0, y, lean);
+    r.frame('helm', mode === 'aim' || mode === 'raise' || dash ? 'rage' : 'helm').put('helm', n.x, n.y, lean * 0.4 + (mode === 'stagger' ? Math.sin(this.clock / 130) * 8 : Math.sin(this.clock / 620) * 2));
+    const out = mode === 'thrust' || dash ? 24 : mode === 'raise' || mode === 'aim' ? -16 : 2;
+    r.put('lance', 14 + out, -30 + down, mode === 'rest' ? 10 : mode === 'stagger' ? 24 : 0);
+    const sh = on(4, -19), { open } = this;
+    r.put('pauldron', sh.x, sh.y, lean).show('shield', !open).show('side', open).put('shield', 17 + (dash ? 4 : 0), -26 + down, dash ? 8 : step * 0.1).put('side', -15, -26 + down, -10);
+    if (mode === 'aim' || mode === 'raise') halo(g, 62 + out, -30, 13 + Math.sin(this.clock / 28) * 4, 0xff7a4a, 0.8);
+    if (mode === 'stagger') for (let i = 0; i < 3; i++) { const a = this.clock / 210 + i * 2.1; star(g, Math.cos(a) * 19, -78 + Math.sin(a) * 5, 4.4); }
   }
 }

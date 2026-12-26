@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { SKELETON } from './config';
-import { type Blow, Enemy, INK, type Target } from './enemy';
+import { SKELETON_ART } from './foes';
+import { type Blow, Enemy, type Target } from './enemy';
 import { hasFloor } from './level';
+import { Rig, knee } from './paint';
 import { sound } from './sound';
 
 /** 盾で正面の攻撃を防ぐ。突く瞬間と背中が弱点で、震波を受けると盾が割れる */
@@ -14,6 +16,8 @@ export class Skeleton extends Enemy {
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, SKELETON.width, SKELETON.height, SKELETON.hp);
+    this.rig = new Rig(scene, 'skeleton', SKELETON_ART, [['a2', 'boneB'], ['l2', 'boneB'], ['s2', 'boneB'], ['f2', 'foot'], 'side', ['l1', 'bone'], ['s1', 'bone'], ['f1', 'foot'], 'torso', 'skull', ['u1', 'bone'], 'spear', ['r1', 'bone'], 'shield'], 3.2);
+    this.rig.root.setDepth(20);
     this.body.setGravityY(SKELETON.gravity).setMaxVelocityY(700);
   }
 
@@ -62,30 +66,24 @@ export class Skeleton extends Enemy {
   }
 
   protected paint() {
-    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1);
-    const white = this.flash > 0, bone = white ? 0xffffff : 0xe3dcc6, rust = white ? 0xffffff : 0x8b5a44;
-    const step = this.mode === 'walk' ? Math.sin(this.clock / 130) * 6 : this.mode === 'thrust' ? 9 : 2;
-    this.limb(-3, -17, -4 - step, -3, 4, bone);
-    this.limb(3, -17, 4 + step, -3, 4, bone);
-    g.fillStyle(INK).fillRect(-9, -36, 18, 22);
-    g.fillStyle(rust).fillRect(-7, -34, 14, 18);
-    g.fillStyle(bone).fillRect(-6, -31, 12, 3).fillRect(-5, -26, 10, 3).fillRect(-4, -21, 8, 3);
-    this.blob(1, -44, 19, 18, bone);
-    g.fillStyle(INK).fillEllipse(4, -44, 5, 7).fillEllipse(10, -44, 4, 6).fillRect(2, -38, 8, 2);
-    g.fillStyle(this.mode === 'raise' ? 0xff7a4a : 0xffd872).fillCircle(5, -44, 1.6).fillCircle(10, -44, 1.4);
-    // 鉱夫の兜
-    g.fillStyle(INK).fillEllipse(0, -51, 24, 13).fillRect(-12, -51, 26, 5);
-    g.fillStyle(rust).fillEllipse(0, -51, 20, 9).fillRect(-10, -50, 22, 2);
-    const out = this.mode === 'thrust' ? 26 : this.mode === 'raise' ? -14 : this.mode === 'rest' ? 14 : 4;
-    this.limb(0, -30, 6 + out * 0.6, -28, 4, bone);
-    g.fillStyle(INK).fillRect(6 + out, -32, 34, 8).fillTriangle(40 + out, -34, 40 + out, -22, 54 + out, -28);
-    g.fillStyle(0xaab4b8).fillRect(8 + out, -30, 32, 4).fillTriangle(41 + out, -31, 41 + out, -25, 50 + out, -28);
-    if (this.shield) {
-      const open = this.mode === 'thrust' || this.mode === 'rest' || this.mode === 'flinch';
-      const sx = open ? -13 : 15;
-      g.fillStyle(INK).fillEllipse(sx, -25, open ? 11 : 17, 38);
-      g.fillStyle(white ? 0xffffff : 0x7d6a4c).fillEllipse(sx, -25, open ? 7 : 12, 32);
-      g.fillStyle(0xc99746).fillCircle(sx, -25, 3.6);
-    }
+    this.g.setPosition(this.x, this.feet).setScale(this.facing, 1);
+    const r = this.rig!, { mode } = this, walk = mode === 'walk', beat = this.clock / 130;
+    const hurt = mode === 'flinch', lean = mode === 'thrust' ? 12 : mode === 'raise' ? -9 : hurt ? -14 : 3, low = mode === 'thrust' ? 2.4 : mode === 'raise' ? 1 : 0;
+    const hy = -17 + low - (walk ? Math.abs(Math.cos(beat)) * 1 : 0), rad = (lean * Math.PI) / 180;
+    const on = (x: number, y: number) => ({ x: x * Math.cos(rad) - y * Math.sin(rad), y: hy + x * Math.sin(rad) + y * Math.cos(rad) });
+    ([[1, 1], [2, -1]] as const).forEach(([i, k]) => {
+      const p = beat + (k < 0 ? Math.PI : 0), fx = walk ? Math.sin(p) * 8 : k * (mode === 'thrust' ? 11 : 5), fy = -2.4 - (walk ? Math.max(0, Math.cos(p)) * 4 : 0);
+      const n = knee(k * 2, hy, fx, fy, 8.6, 8.6, 1);
+      r.bone(`l${i}`, k * 2, hy, n.x, n.y, 8.6).bone(`s${i}`, n.x, n.y, fx, fy, 8.6).put(`f${i}`, fx, fy + 0.6, walk ? Math.max(0, Math.cos(p)) * -16 : 0);
+    });
+    r.put('torso', 0, hy, lean);
+    const neck = on(0, -19), shake = hurt ? Math.sin(this.clock / 26) * 9 : Math.sin(this.clock / 420) * 3;
+    r.frame('skull', mode === 'raise' || mode === 'thrust' ? 'rage' : 'skull').put('skull', neck.x + 1, neck.y, lean * 0.4 + shake);
+    const out = mode === 'thrust' ? 18 : mode === 'raise' ? -12 : mode === 'rest' ? 9 : 2, sh = on(2, -15), hx = 8 + out, wy = -27 + low;
+    const e = knee(sh.x, sh.y, hx, wy, 8.6, 9, -1), tilt = mode === 'rest' ? 16 : hurt ? -20 : mode === 'raise' ? -3 : 0;
+    r.bone('u1', sh.x, sh.y, e.x, e.y, 8.6).bone('r1', e.x, e.y, hx, wy, 8.6).put('spear', hx, wy, tilt);
+    const open = mode === 'thrust' || mode === 'rest' || hurt, b = on(-3, -15);
+    r.bone('a2', b.x, b.y, open ? -11 : 12, -23 + low, 8.6);
+    r.show('shield', this.shield && !open).show('side', this.shield && open).put('shield', 17, -23 + low, Math.sin(beat) * (walk ? 2 : 0)).put('side', -14, -23 + low, -14);
   }
 }

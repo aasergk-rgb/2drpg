@@ -5,8 +5,8 @@ import { type Face, SKIN, hairBack, head } from './people';
 export const HERO: Face = { hair: 0x8e4a2a, style: 'hero', eye: 0x2f9a94, brow: 0x5a2d1c };
 export const SCARF = 0xd8432f;
 /** 服と剣ごとの色 */
-const TUNIC: Record<string, number> = { cloth: 0x2f8f8c, leather: 0x9c6238, miner: 0x5b6b8c, feather: 0x3f7fb5 };
-const BLADE: Record<string, number> = { tongue: 0xf3d484, resonant: 0xffd27a, steel: 0xc9d4de, gale: 0xa9e6d8 };
+export const HERO_TUNIC: Record<string, number> = { cloth: 0x2f8f8c, leather: 0x9c6238, miner: 0x5b6b8c, feather: 0x3f7fb5 };
+export const BLADE: Record<string, number> = { tongue: 0xf3d484, resonant: 0xffd27a, steel: 0xc9d4de, gale: 0xa9e6d8 };
 
 /** 腰を原点にした胴。上に首、下に上着のすそ */
 export function heroTorso(c: Ctx, tunic: number) {
@@ -60,31 +60,41 @@ export function sword(c: Ctx, col: number) {
   shape(c, oval(4.4, 0, 1.6), 0x4fd0c4, { rim: 0.5, ink: 0.5 });
 }
 
-function wrap(c: Ctx) {
+function wrap(c: Ctx, SCARF: number) {
   shape(c, 'M-8.4,-1.6 C-6,-5 5,-5.2 8.2,-2 C9.6,0.6 7.4,3.8 3,4.6 C-2,5.2 -7.6,4 -8.8,1.6Z', SCARF, { rim: 1.3 });
   line(c, 'M-7,0.4 C-3,2.6 3,2.4 7.2,-0.4 M-6,-2.4 C-2,-0.8 3,-1 6.6,-2.6', dim(SCARF, 0.5), 0.8, 0.6);
 }
 
-export function heroRig(scene: Phaser.Scene, weapon: string, armor: string, boots: boolean) {
-  const tunic = TUNIC[armor] ?? TUNIC.cloth, boot = boots ? 0x3f9f9a : 0x8a5232, blade = BLADE[weapon] ?? 0xf3d484;
-  const pants = 0x4a3a3e, glove = 0x7a4830;
+interface Palette { face: Face; tunic: number; boot: number; blade: number; pants: number; glove: number; scarf: number; wind: boolean }
+function dress(scene: Phaser.Scene, key: string, p: Palette, scale = 3.2) {
+  const { tunic, boot, pants, glove, wind, face } = p;
   const parts: Parts = {
-    back: { box: [-20, -18, 8, 15], draw: (c) => hairBack(c, HERO) },
-    head: { box: [-16, -19, 13, 13], draw: (c) => head(c, HERO) },
-    shut: { box: [-16, -19, 13, 13], draw: (c) => head(c, HERO, true) },
-    hurt: { box: [-16, -19, 13, 13], draw: (c) => head(c, HERO, false, true) },
+    back: { box: [-20, -18, 8, 15], draw: (c) => hairBack(c, face) },
+    head: { box: [-16, -19, 13, 13], draw: (c) => head(c, face) },
+    shut: { box: [-16, -19, 13, 13], draw: (c) => head(c, face, true) },
+    hurt: { box: [-16, -19, 13, 13], draw: (c) => head(c, face, false, true) },
     torso: { box: [-13, -19, 13, 12], draw: (c) => heroTorso(c, tunic) },
-    wrap: { box: [-11, -7, 11, 7], draw: wrap },
+    wrap: { box: [-11, -7, 11, 7], draw: (c) => wrap(c, p.scarf) },
     thigh: { box: [-6, -5, 6, 12], draw: (c) => thigh(c, lit(pants, 0.1)) },
     thighB: { box: [-6, -5, 6, 12], draw: (c) => thigh(c, dim(pants, 0.35)) },
-    shin: { box: [-13, -4, 10, 13], draw: (c) => shin(c, boot, boots) },
-    shinB: { box: [-13, -4, 10, 13], draw: (c) => shin(c, dim(boot, 0.32), boots) },
+    shin: { box: [-13, -4, 10, 13], draw: (c) => shin(c, boot, wind) },
+    shinB: { box: [-13, -4, 10, 13], draw: (c) => shin(c, dim(boot, 0.32), wind) },
     upper: { box: [-6, -5, 6, 11], draw: (c) => upper(c, lit(tunic, 0.08)) },
     upperB: { box: [-6, -5, 6, 11], draw: (c) => upper(c, dim(tunic, 0.35)) },
     fore: { box: [-5, -4, 5, 13], draw: (c) => fore(c, glove) },
     foreB: { box: [-5, -4, 5, 13], draw: (c) => fore(c, dim(glove, 0.35)) },
-    sword: { box: [-13, -12, 48, 12], draw: (c) => sword(c, blade) },
+    sword: { box: [-13, -12, 48, 12], draw: (c) => sword(c, p.blade) },
   };
-  return new Rig(scene, `hero-${weapon}-${armor}-${boots}`, parts,
-    ['upperB', 'foreB', 'thighB', 'shinB', 'back', 'thigh', 'shin', 'torso', 'wrap', 'head', 'sword', 'fore', 'upper'], 3.2);
+  return new Rig(scene, key, parts,
+    ['upperB', 'foreB', 'thighB', 'shinB', 'back', 'thigh', 'shin', 'torso', 'wrap', 'head', 'sword', 'fore', 'upper'], scale);
 }
+
+export const heroRig = (scene: Phaser.Scene, weapon: string, armor: string, boots: boolean, scale = 3.2) => dress(scene, `hero-${weapon}-${armor}-${boots}-${scale}`, {
+  face: HERO, tunic: HERO_TUNIC[armor] ?? HERO_TUNIC.cloth, boot: boots ? 0x3f9f9a : 0x8a5232, blade: BLADE[weapon] ?? 0xf3d484, pants: 0x4a3a3e, glove: 0x7a4830, scarf: SCARF, wind: boots,
+}, scale);
+/** 鏡の影のマフラーの色 */
+export const SHADE_SCARF = 0x4fb4d8;
+/** 主人公の色を裏返した、鏡の影 */
+export const shadeRig = (scene: Phaser.Scene) => dress(scene, 'mirror', {
+  face: { hair: 0x8fa8d8, style: 'hero', eye: 0xe0483c, brow: 0x4a5c94 }, tunic: 0x8a3f68, boot: 0x4a5a86, blade: 0xb4ccf4, pants: 0x3a4468, glove: 0x5a6c9c, scarf: SHADE_SCARF, wind: false,
+});

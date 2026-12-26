@@ -1,7 +1,9 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { HARPY } from './config';
-import { type Blow, Enemy, INK, type Shot, type Target } from './enemy';
+import { HARPY_ART } from './foes';
+import { type Blow, Enemy, type Shot, type Target } from './enemy';
+import { Rig, halo } from './paint';
 import { sound } from './sound';
 
 /** 頭上から羽を3枚ばらまく。羽は剣で払える。鎖で引き寄せれば地面近くで斬れる */
@@ -13,6 +15,8 @@ export class Harpy extends Enemy {
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, HARPY.width, HARPY.height, HARPY.hp);
+    this.rig = new Rig(scene, 'harpy', HARPY_ART, [['far', 'wing'], ['near', 'wing'], ['l1', 'leg'], ['l2', 'leg'], 'body', 'head'], 3.2);
+    this.rig.root.setDepth(20);
     this.timer = 500 + Math.random() * 600;
   }
   get flies() { return true; }
@@ -59,25 +63,13 @@ export class Harpy extends Enemy {
   }
 
   protected paint() {
-    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1);
-    const white = this.flash > 0, ready = this.mode === 'ready';
-    const down = white ? 0xffffff : 0xe9e2cf, wing = white ? 0xffffff : ready ? 0xc9705a : 0x5f8f9c, dark = white ? 0xffffff : ready ? 0x9c4a42 : 0x44707e;
-    const flap = ready ? -20 : Math.sin(this.clock / 95) * 17;
-    for (const side of [-1, 1]) {
-      const pts = (k: number) => [
-        { x: side * 5, y: -27 - k }, { x: side * (24 + k), y: -34 + flap - k }, { x: side * (46 + k * 1.5), y: -24 + flap * 1.5 },
-        { x: side * 34, y: -16 + flap + k }, { x: side * 23, y: -13 + flap * 0.6 + k }, { x: side * 8, y: -13 + k },
-      ];
-      g.fillStyle(INK).fillPoints(pts(2.6), true);
-      g.fillStyle(side < 0 ? dark : wing).fillPoints(pts(0), true);
-    }
-    this.limb(-3, -10, -6, -1, 3, 0xd9a24a);
-    this.limb(4, -10, 5, 0, 3, 0xd9a24a);
-    this.blob(0, -18, 20, 24, down);
-    this.blob(4, -34, 17, 17, white ? 0xffffff : 0xf0cda6);
-    g.fillStyle(INK).fillTriangle(-9, -34, 2, -50, 13, -40).fillTriangle(-9, -34, -8, -44, 6, -45);
-    g.fillStyle(wing).fillTriangle(-6, -36, 2, -47, 11, -40);
-    g.fillStyle(INK).fillEllipse(8, -33, 3, ready ? 6 : 4.5);
-    g.fillStyle(0xd9a24a).fillTriangle(11, -32, 17, -30, 11, -28);
+    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1), r = this.rig!, { mode } = this, ready = mode === 'ready', stun = mode === 'stun';
+    const beat = this.clock / 95, flap = ready ? -46 + Math.sin(this.clock / 30) * 4 : stun ? 34 : Math.sin(beat) * 27 - 6, y = -18 - (ready || stun ? 0 : Math.sin(beat - 0.7) * 2.2);
+    const fold = ready ? 1.05 : 0.92 + Math.cos(beat) * 0.08, lean = Phaser.Math.Clamp(this.body.velocity.x * this.facing * 0.06, -10, 14);
+    for (const slot of ['near', 'far']) r.frame(slot, ready ? 'wingRage' : 'wing');
+    r.put('near', 5, y - 7, flap, fold, 1).put('far', -5, y - 7, -flap, -fold, 1);
+    r.put('l1', -3, y + 9, 16 + lean + Math.sin(this.clock / 260) * 6).put('l2', 4, y + 9, 6 + lean + Math.sin(this.clock / 260 + 1) * 6).put('body', 0, y, lean * 0.7);
+    r.frame('head', stun ? 'dizzy' : ready ? 'rage' : 'head').put('head', 3 + lean * 0.12, y - 11, ready ? -10 : Math.sin(this.clock / 480) * 4);
+    if (ready) halo(g, 12, y - 16, 20, 0xff7a4a, 0.4);
   }
 }

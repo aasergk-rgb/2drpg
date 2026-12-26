@@ -29,6 +29,8 @@ export interface GameState {
   spell: Spell;
   weapon: string;
   armor: string;
+  /** 場所ごとの、見たことのある区画の番号 */
+  map: Record<string, number[]>;
 }
 
 const KEY = 'zankyo-save';
@@ -52,6 +54,7 @@ const fresh = (): GameState => ({
   spell: 'echo',
   weapon: 'tongue',
   armor: 'cloth',
+  map: {},
 });
 
 export let state = fresh();
@@ -63,7 +66,7 @@ function read(): GameState | undefined {
       const base = fresh();
       // 第1章だけを終えた古いデータには、お金の代わりを渡す
       if (s.gold === undefined && s.flags.includes('ch1')) base.gold = 100;
-      return { ...base, ...s, stats: { ...base.stats, ...s.stats }, losses: { ...s.losses } };
+      return { ...base, ...s, stats: { ...base.stats, ...s.stats }, losses: { ...s.losses }, map: { ...s.map } };
     }
   } catch { /* 壊れた保存データや、保存できない環境では新しく始める */ }
   return undefined;

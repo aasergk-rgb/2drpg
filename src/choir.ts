@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { CHOIR, TILE } from './config';
-import { type Blow, Boss, Enemy, INK, type Target } from './enemy';
+import { type Blow, Boss, Enemy, type Target } from './enemy';
+import { CHOIR_ART } from './giants';
+import { Rig, halo } from './paint';
 import { sound } from './sound';
 
 type Mode = 'sleep' | 'gather' | 'notes' | 'pillars' | 'charge' | 'shout' | 'reveal';
@@ -48,13 +50,18 @@ export class Choir extends Boss {
   private aims: number[] = [];
   private pillars: number[] = [];
   private floor: number;
+  /** 席ごとの姿 */
+  private rigs: Rig[] = [];
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, CHOIR.width, CHOIR.height, CHOIR.hp);
     this.floor = home.y;
     this.body.moves = false;
-    this.g.setDepth(22);
+    this.g.setDepth(21);
     for (let i = 0; i < 7; i++) {
+      const r = new Rig(scene, 'choir', CHOIR_ART, [['a1', 'arm'], ['a2', 'arm'], 'robe', 'hands', ['face', 'shut']], 3.2);
+      r.root.setDepth(22);
+      this.rigs.push(r);
       const p = this.high(i, 7);
       this.seats.push({ ...p, gx: p.x, gy: p.y, show: i < 5 ? 1 : 0, glow: 0 });
       if (i > 0) {
@@ -80,6 +87,7 @@ export class Choir extends Boss {
 
   kill() {
     super.kill();
+    this.rigs.forEach((r) => r.root.setVisible(false));
     this.singers.forEach((s) => s.alive && s.kill());
   }
 
@@ -206,54 +214,44 @@ export class Choir extends Boss {
   protected paint() {
     const g = this.g.setPosition(0, 0).setScale(1);
     if (this.mode === 'pillars') {
-      const on = this.timer <= CHOIR.pillarOnMs;
+      const on = this.timer <= CHOIR.pillarOnMs, { floor, clock } = this;
       for (const x of this.pillars) {
         if (!on) {
-          g.fillStyle(0xff9ac0, 0.16 + Math.sin(this.clock / 45) * 0.08).fillRect(x - 26, 0, 52, this.floor);
-          g.fillStyle(0xffc4da, 0.8).fillEllipse(x, this.floor - 2, 60, 9);
+          const a = 0.18 + Math.sin(clock / 45) * 0.08;
+          g.fillGradientStyle(0xff8ab8, 0xff8ab8, 0xff8ab8, 0xff8ab8, a * 0.3, a * 0.3, a * 1.6, a * 1.6).fillRect(x - 26, 0, 52, floor);
+          halo(g, x, floor - 4, 40, 0xff9ac4, 0.7);
+          g.lineStyle(2, 0xffd0e2, 0.9).strokeEllipse(x, floor - 2, 58, 9);
           continue;
         }
-        g.fillStyle(0xbfa8e0, 0.42).fillRect(x - 26, 0, 52, this.floor);
-        for (let i = 0; i < 14; i++) {
-          const y = this.floor - ((this.clock * 0.9 + i * 61) % this.floor);
-          g.fillStyle(i % 2 ? 0xe9dcfa : 0xffffff, 0.6).fillEllipse(x + Math.sin(i * 2.4) * 15, y, 17, 46);
-        }
+        g.fillStyle(0xb79fe0, 0.4).fillRect(x - 26, 0, 52, floor).fillStyle(0xe6d8fa, 0.35).fillRect(x - 15, 0, 30, floor).fillStyle(0xffffff, 0.4).fillRect(x - 5, 0, 10, floor);
+        for (let i = 0; i < 12; i++) halo(g, x + Math.sin(i * 2.4 + clock / 120) * 15, floor - ((clock * 0.9 + i * 71) % floor), 24, i % 2 ? 0xd8c4f6 : 0xffffff, 0.6);
+        halo(g, x, floor - 6, 52, 0xe0ccff, 0.8);
       }
     }
-    this.seats.forEach((s, i) => { if (s.show || s.y < this.floor - 120) this.singer(s, i); });
+    this.seats.forEach((s, i) => this.singer(s, i));
   }
 
   private singer(s: Seat, i: number) {
+    const { g, clock } = this, r = this.rigs[i];
+    r.root.setVisible(!!s.show);
     if (!s.show) return;
-    const { g } = this;
-    const real = i === this.me, hushed = this.mode === 'reveal', asleep = this.mode === 'sleep';
-    const white = real && this.flash > 0, c = (n: number) => (white ? 0xffffff : n);
-    const bob = hushed && !real ? 0 : Math.sin(this.clock / 420 + i * 1.7) * 5;
-    const x = s.x, y = s.y + bob;
+    const real = i === this.me, hushed = this.mode === 'reveal', asleep = this.mode === 'sleep', frozen = hushed && !real;
+    const x = s.x, y = s.y + (frozen ? 0 : Math.sin(clock / 420 + i * 1.7) * 5);
     const singing = this.mode === 'charge' || s.glow > 0.3 || this.mode === 'shout' || (hushed && real);
+    halo(g, x, y - 8, 50, 0xb8c8f0, 0.28);
     if (this.mode === 'charge') {
-      const t = 1 - this.timer / CHOIR.chargeMs, r = 30 + ((1 - ((this.clock / 620 + i * 0.13) % 1)) * 70);
-      g.lineStyle(3, 0xff9ac0, 0.25 + t * 0.6).strokeCircle(x, y - 16, r);
-    } else if (s.glow > 0) g.fillStyle(0xffc4da, Math.min(0.4, s.glow * 0.3)).fillCircle(x, y - 14, 42);
-    const robe = this.raged ? 0x7a5f96 : 0x64779c, pale = 0xdfe6f2;
-    const sway = Math.sin(this.clock / 300 + i) * (hushed && !real ? 0 : 5);
-    g.fillStyle(INK).fillPoints([{ x: x - 11, y: y - 16 }, { x: x + 11, y: y - 16 }, { x: x + 27 + sway, y: y + 36 }, { x: x + 9 + sway, y: y + 29 }, { x: x + sway, y: y + 41 }, { x: x - 10 + sway, y: y + 29 }, { x: x - 26 + sway, y: y + 36 }], true);
-    g.fillStyle(c(robe)).fillPoints([{ x: x - 9, y: y - 14 }, { x: x + 9, y: y - 14 }, { x: x + 21 + sway, y: y + 31 }, { x: x + 9 + sway, y: y + 25 }, { x: x + sway, y: y + 35 }, { x: x - 10 + sway, y: y + 25 }, { x: x - 20 + sway, y: y + 31 }], true);
-    g.fillStyle(c(pale), 0.85).fillTriangle(x - 8, y - 14, x + 8, y - 14, x, y + 8);
-    this.limb(x - 8, y - 8, x - 5, y + 5, 6, c(robe));
-    this.limb(x + 8, y - 8, x + 5, y + 5, 6, c(robe));
-    this.blob(x, y + 6, 13, 9, c(pale));
-    g.fillStyle(INK).fillEllipse(x, y - 27, 34, 37).fillStyle(c(robe)).fillEllipse(x, y - 28, 29, 32);
-    g.fillStyle(c(0xf3efe6)).fillEllipse(x, y - 25, 21, 25);
-    // 閉じた目と、口。静寂の中でも本体の口は動いている
-    g.lineStyle(2, INK).lineBetween(x - 7, y - 27, x - 3, y - 26).lineBetween(x + 3, y - 26, x + 7, y - 27);
-    const mouth = asleep || !singing ? 1.8 : 5 + Math.sin(this.clock / (hushed ? 150 : 90) + i) * 2.6;
-    g.fillStyle(INK).fillEllipse(x, y - 18, 6, Math.max(1.8, mouth));
-    if (hushed && real) {
-      const t = (this.clock / 900) % 1;
-      g.fillStyle(0xffd872, 0.85 * (1 - t)).fillCircle(x + 17, y - 38 - t * 22, 3.6).fillRect(x + 19.4, y - 50 - t * 22, 1.8, 12);
-    }
-    // 額の欠片は、本体にもまぼろしにも見える
-    g.fillStyle(INK).fillTriangle(x - 6, y - 43, x + 6, y - 43, x, y - 57).fillStyle(0xf3bd4c).fillTriangle(x - 3.6, y - 44, x + 3.6, y - 44, x, y - 53);
+      const t = 1 - this.timer / CHOIR.chargeMs;
+      g.lineStyle(3, 0xff9ac0, 0.25 + t * 0.6).strokeCircle(x, y - 16, 30 + (1 - ((clock / 620 + i * 0.13) % 1)) * 70);
+      halo(g, x, y - 16, 46, 0xff9ac0, 0.3 + t * 0.4);
+    } else if (s.glow > 0) halo(g, x, y - 14, 58, 0xff9ac4, Math.min(0.9, s.glow * 0.6));
+    const sway = frozen ? 0 : Math.sin(clock / 300 + i) * 4, up = singing && !asleep ? 1 : 0;
+    r.root.setPosition(x, y);
+    r.put('robe', 0, -15, -sway).put('a1', -9, -10, -26 - up * 12 + sway * 0.5).put('a2', 9, -10, 26 + up * 12 + sway * 0.5, -1).put('hands', 0, 8 - up * 2);
+    // 静寂の中でも、本体の口は動いている
+    const mouth = asleep || !singing ? 0 : Math.sin(clock / (hushed ? 150 : 90) + i);
+    r.frame('face', asleep || !singing ? 'shut' : mouth > 0 ? 'wide' : 'sing').put('face', 0, -26, sway * 0.6 - up * 2);
+    r.tint(this.raged ? 0xe2b8e8 : 0xffffff);
+    if (real) r.flash(this.flash > 0);
+    if (hushed && real) { const t = (clock / 900) % 1; g.fillStyle(0xffd872, 0.95 * (1 - t)).fillEllipse(x + 20, y - 38 - t * 22, 8, 6).fillRect(x + 22.4, y - 52 - t * 22, 1.8, 14).fillTriangle(x + 22.4, y - 52 - t * 22, x + 30, y - 46 - t * 22, x + 22.4, y - 46 - t * 22); }
   }
 }

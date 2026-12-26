@@ -1,8 +1,10 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { ARCHER } from './config';
-import { type Blow, Enemy, INK, type Shot, type Target } from './enemy';
+import { ARCHER_ART } from './foes';
+import { type Blow, Enemy, type Shot, type Target } from './enemy';
 import { hasFloor } from './level';
+import { Rig } from './paint';
 import { sound } from './sound';
 
 /** 霧に憑かれた見張り。離れて弓を引き、近づくと下がる。矢は剣で払える */
@@ -12,9 +14,14 @@ export class Archer extends Enemy {
   onShot?: (s: Shot) => void;
   private mode: 'watch' | 'aim' | 'rest' | 'flinch' = 'watch';
   private angle = 0;
+  /** 弦と、つがえた矢 */
+  private string: Phaser.GameObjects.Graphics;
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, ARCHER.width, ARCHER.height, ARCHER.hp);
+    this.rig = new Rig(scene, 'archer', ARCHER_ART, ['legB', 'leg', 'coat', ['back', 'arm'], 'hood', 'bow', ['front', 'arm']], 3.2);
+    this.rig.root.setDepth(20);
+    this.string = this.rig.layer('front');
     this.body.setGravityY(ARCHER.gravity).setMaxVelocityY(700);
   }
   get harmful() { return this.alive && this.mode !== 'flinch'; }
@@ -58,28 +65,21 @@ export class Archer extends Enemy {
   }
 
   protected paint() {
-    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1);
-    const white = this.flash > 0, cloth = white ? 0xffffff : 0x5d6f8c, dark = white ? 0xffffff : 0x44526b, aim = this.mode === 'aim';
-    const step = Math.abs(this.body.velocity.x) > 10 ? Math.sin(this.clock / 110) * 6 : 3;
+    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1), r = this.rig!, aim = this.mode === 'aim', hurt = this.mode === 'flinch';
+    const walk = Math.abs(this.body.velocity.x) > 10 && !hurt, s = walk ? Math.sin(this.clock / 110) * 24 : 11, b = walk ? Math.abs(Math.cos(this.clock / 110)) : Math.sin(this.clock / 520) * 0.6;
     if (aim) {
-      const steady = this.timer < 230;
-      g.lineStyle(steady ? 2.5 : 1.5, steady ? 0xff7a4a : 0xffd0a0, steady ? 0.75 : 0.3).lineBetween(24, -30, 24 + Math.cos(this.angle) * 380, -30 + Math.sin(this.angle) * 380);
+      const steady = this.timer < 230, c = Math.cos(this.angle), q = Math.sin(this.angle);
+      for (let i = 0; i < 12; i++) g.lineStyle(steady ? 2.6 : 1.5, steady ? 0xff6a3a : 0xffd0a0, (steady ? 0.85 : 0.42) * (1 - i / 12)).lineBetween(26 + c * i * 32, -30 + q * i * 32, 26 + c * (i * 32 + (steady ? 32 : 18)), -30 + q * (i * 32 + (steady ? 32 : 18)));
     }
-    this.limb(-3, -17, -4 - step, -3, 5, dark);
-    this.limb(3, -17, 4 + step, -3, 5, dark);
-    g.fillStyle(INK).fillTriangle(-16, -8, 14, -8, 0, -46);
-    g.fillStyle(cloth).fillTriangle(-12, -10.5, 11, -10.5, 0, -41);
-    this.blob(1, -42, 20, 20, dark);
-    g.fillStyle(0x1b2731).fillEllipse(5, -41, 12, 13);
-    g.fillStyle(aim ? 0xff7a4a : 0xb9e6e0).fillCircle(4, -42, 1.9).fillCircle(9, -42, 1.9);
-    g.fillStyle(INK).fillTriangle(-8, -45, -16, -56, 3, -52);
-    const a = aim ? this.angle : 0.5, hx = 15 * Math.cos(a), hy = -30 + 15 * Math.sin(a);
-    this.limb(0, -30, hx, hy, 4.5, cloth);
+    r.put('leg', 3, -14.6, -s).put('legB', -3, -14.6, s).put('coat', 0, -b + 1, hurt ? -9 : aim ? -3 : walk ? 4 : 0);
+    r.frame('hood', aim ? 'aim' : 'hood').put('hood', hurt ? -4 : aim ? -1 : 0, -36 - b, hurt ? -18 : aim ? this.angle * 14 : Math.sin(this.clock / 700) * 3);
+    const a = aim ? this.angle : hurt ? 1.1 : 0.5, hx = 15 * Math.cos(a), hy = -30 - b + 15 * Math.sin(a);
     const pull = aim ? Math.min(1, (ARCHER.aimMs - this.timer) / 420) * 13 : 0;
     const p = (al: number, si: number) => ({ x: hx + Math.cos(a) * al - Math.sin(a) * si, y: hy + Math.sin(a) * al + Math.cos(a) * si });
-    const t = p(-7, -19), b = p(-7, 19), m = p(3, 0), n = p(-7 - pull, 0);
-    for (const [w, c] of [[6.5, INK], [3.5, 0xb58b5c]] as const) g.lineStyle(w, c).lineBetween(t.x, t.y, m.x, m.y).lineBetween(m.x, m.y, b.x, b.y);
-    g.lineStyle(1.5, 0xf0ead8).lineBetween(t.x, t.y, n.x, n.y).lineBetween(n.x, n.y, b.x, b.y);
-    if (aim) { const e = p(16, 0); g.lineStyle(3, 0xf0ead8).lineBetween(n.x, n.y, e.x, e.y); }
+    const n = p(-7 - pull, 0);
+    r.put('bow', hx, hy, Phaser.Math.RadToDeg(a), 1 + pull * 0.012, 1 - pull * 0.012).bone('front', 3, -31 - b, hx, hy, 15).bone('back', -4, -31 - b, aim ? n.x : 2, aim ? n.y : -20, 15);
+    const l = this.string.clear(), t = p(-7, -19), q = p(-7, 19);
+    l.lineStyle(1.2, 0xfff6e0, 0.95).lineBetween(t.x, t.y, n.x, n.y).lineBetween(n.x, n.y, q.x, q.y);
+    if (aim) { const e = p(17, 0), f = p(24, 0), u = p(16, -3.4), d = p(16, 3.4); l.lineStyle(3.6, 0x33221c).lineBetween(n.x, n.y, e.x, e.y).lineStyle(1.9, 0xf0dcae).lineBetween(n.x, n.y, e.x, e.y).fillStyle(0xff8a4a).fillTriangle(f.x, f.y, u.x, u.y, d.x, d.y); }
   }
 }

@@ -25,7 +25,9 @@ npm run dev
 | 共鳴鎖(第3章で覚えてから) | I / V | 鎖 |
 | 調べる・話す | E | 調 |
 | 会話を進める・決定 | J / Space / Enter | 画面をタップ |
-| メニュー | Esc | 右上の丸いボタン |
+| 持ち物(レベルと能力、剣・服・魔法の選択) | Tab / B | 右上のかばん |
+| 地図 | M | 右上のかばん →「地図」 |
+| メニュー(音や揺れの設定、タイトルへ戻る) | Esc | 右上の三本線 |
 
 進行はブラウザに自動で保存されます。
 
@@ -43,6 +45,8 @@ npm run dev
 | `src/player.ts` | 主人公の動きと姿勢 |
 | `src/paint.ts` | 陰影つきの塗り、部品を関節でつなぐ仕組みなど、絵の共通の道具 |
 | `src/hero.ts` / `src/people.ts` / `src/beasts.ts` / `src/wares.ts` | 主人公、村人と会話の顔、第1章の敵とボス、立て札などの絵 |
+| `src/foes.ts` / `src/giants.ts` | 第2章からの敵の絵、ボスと弾の絵 |
+| `src/pack.ts` | 持ち物と地図の画面。世界の地図での位置もここ |
 | `src/ground.ts` / `src/backdrop.ts` | 地形と飾りの絵、空・遠景・光・漂う粒 |
 | `src/enemy.ts` とその派生 | 敵の共通処理、`slime` `bat` `boar` `skeleton` `bug` `golem` `harpy` `sprite` `archer` `soldier` `mirror` `serpent`、ボスの `stag` `forge` `sylphe` `choir` |
 | `src/props.ts` / `src/bell.ts` | 扉、宝箱、きのこ、落石、トロッコ、鐘 |

@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { SOLDIER } from './config';
-import { type Blow, Enemy, INK, type Target } from './enemy';
+import { SOLDIER_ART } from './foes';
+import { type Blow, Enemy, type Target } from './enemy';
 import { hasFloor } from './level';
+import { Rig, halo, slash } from './paint';
 import { sound } from './sound';
 
 /** 霧の兵士。霧の間は剣がすり抜ける。響弾を当てるか、斬りかかってくるときに姿を現す */
@@ -14,6 +16,8 @@ export class Soldier extends Enemy {
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, SOLDIER.width, SOLDIER.height, SOLDIER.hp);
+    this.rig = new Rig(scene, 'soldier', SOLDIER_ART, ['body', 'helm', 'blade', 'arm'], 3.2);
+    this.rig.root.setDepth(20);
     this.body.setGravityY(SOLDIER.gravity).setMaxVelocityY(700);
   }
   get harmful() { return this.alive && (this.mode === 'form' || this.mode === 'slash'); }
@@ -54,22 +58,16 @@ export class Soldier extends Enemy {
   }
 
   protected paint() {
-    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1).setAlpha(0.3 + this.solid * 0.7);
-    const white = this.flash > 0, steel = white ? 0xffffff : 0x8fa3b8, cloth = white ? 0xffffff : 0x55688a, pale = white ? 0xffffff : 0xcfdeea;
-    const s = Math.sin(this.clock / 170);
+    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1).setAlpha(0.34 + this.solid * 0.66), r = this.rig!, { mode } = this;
+    const s = Math.sin(this.clock / 170), b = Math.sin(this.clock / 380) * 1.4, hurt = mode === 'flinch', lean = mode === 'slash' ? 9 : mode === 'form' ? -7 : hurt ? -12 : 4;
     // 足もとは霧にとけている
-    for (let i = 0; i < 4; i++) g.fillStyle(0xc5d6e2, 0.5).fillEllipse((i - 1.5) * 9 + s * 3, -3 - (i % 2) * 4, 20, 13);
-    g.fillStyle(INK).fillPoints([{ x: -13, y: -34 }, { x: 13, y: -34 }, { x: 16, y: -6 }, { x: -16, y: -6 }], true);
-    g.fillStyle(cloth).fillPoints([{ x: -10, y: -32 }, { x: 10, y: -32 }, { x: 13, y: -8 }, { x: -13, y: -8 }], true);
-    g.fillStyle(steel).fillRoundedRect(-10, -34, 20, 13, 4);
-    this.blob(1, -43, 21, 20, steel);
-    g.fillStyle(INK).fillRect(1, -46, 11, 7);
-    g.fillStyle(this.mode === 'form' ? 0xff7a4a : 0xbdf0ec).fillRect(4, -44, 7, 3);
-    g.fillStyle(INK).fillTriangle(-6, -51, 0, -62, 4, -52).fillStyle(pale).fillTriangle(-4, -52, 0, -59, 2, -52);
-    const angle = this.mode === 'form' ? -2.3 : this.mode === 'slash' ? 0.35 : this.mode === 'rest' ? 0.9 : -0.9;
-    const hx = 9 + Math.cos(angle) * 8, hy = -27 + Math.sin(angle) * 8;
-    this.limb(5, -29, hx, hy, 5, steel);
-    this.limb(hx, hy, hx + Math.cos(angle) * 42, hy + Math.sin(angle) * 42, 4, pale);
-    if (this.mode === 'slash') g.lineStyle(7, 0xe6f4f8, 0.6).beginPath().arc(8, -27, 52, -1.6, 0.5).strokePath();
+    for (let i = 0; i < 5; i++) halo(g, (i - 2) * 9 + s * 3, -5 - (i % 2) * 3, 13 + (i % 2) * 3, 0xcfe0ec, 0.5);
+    r.put('body', 0, b * 0.5, lean * 0.5, 1 + s * 0.02, 1);
+    r.frame('helm', mode === 'form' || mode === 'slash' ? 'rage' : 'helm').put('helm', 1 + lean * 0.3, -35 + b * 0.6, lean * 0.6 + (hurt ? Math.sin(this.clock / 30) * 7 : 0));
+    const angle = mode === 'form' ? -2.3 : mode === 'slash' ? 0.35 : mode === 'rest' ? 0.9 : hurt ? 1.3 : -0.9 + s * 0.05;
+    const hx = 9 + Math.cos(angle) * 8, hy = -27 + b * 0.5 + Math.sin(angle) * 8;
+    r.bone('arm', 4, -30 + b * 0.5, hx, hy, 11).put('blade', hx, hy, Phaser.Math.RadToDeg(angle));
+    if (mode === 'form') halo(g, hx + Math.cos(angle) * 40, hy + Math.sin(angle) * 40, 15 + Math.sin(this.clock / 28) * 4, 0xff7a4a, 0.8);
+    if (mode === 'slash') slash(g, 8, -27, 52, -1.7, 0.5, 0xdff6ff);
   }
 }

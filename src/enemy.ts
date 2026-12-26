@@ -101,8 +101,8 @@ export abstract class Enemy {
     this.g.clear();
     this.paint();
     if (this.rig) {
-      this.rig.root.setPosition(this.g.x, this.g.y).setScale(this.g.scaleX, this.g.scaleY);
-      this.rig.flash(this.flash > 0);
+      this.rig.root.setPosition(this.g.x, this.g.y).setScale(this.g.scaleX, this.g.scaleY).setRotation(this.g.rotation).setAlpha(this.g.alpha);
+      this.rig.flash(this.struck);
     }
     if (this.bonus > 1) {
       const p = Math.sin(this.clock / 190);
@@ -116,6 +116,8 @@ export abstract class Enemy {
     }
   }
 
+  /** 斬られて白く光っているか */
+  protected get struck() { return this.flash > 0; }
   protected blocks(_blow: Blow) { return false; }
   protected damageRate(_blow: Blow) { return 1; }
   protected onHit(_blow: Blow) {}

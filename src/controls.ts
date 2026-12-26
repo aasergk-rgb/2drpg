@@ -1,6 +1,6 @@
 import { VIEW_H, VIEW_W } from './config';
 
-export type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'attack' | 'magic' | 'swap' | 'chain' | 'interact' | 'ok' | 'menu';
+export type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'attack' | 'magic' | 'swap' | 'chain' | 'interact' | 'ok' | 'menu' | 'pack' | 'map';
 
 /** 1つのキーが、場面によって複数の意味を持つ(Space は跳ぶ・決定) */
 const KEYS: Record<string, Action[]> = {
@@ -15,6 +15,8 @@ const KEYS: Record<string, Action[]> = {
   KeyI: ['chain'], KeyV: ['chain'],
   KeyE: ['interact', 'ok'],
   Escape: ['menu'],
+  Tab: ['pack'], KeyB: ['pack'],
+  KeyM: ['map'],
 };
 
 export interface TouchButton { action: Action; label: string; x: number; y: number; r: number }

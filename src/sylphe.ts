@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { SYLPHE, TILE } from './config';
-import { type Blow, Boss, INK, type Target } from './enemy';
+import { type Blow, Boss, type Target } from './enemy';
+import { SYLPHE_ART } from './giants';
+import { Rig, crescent, halo, star } from './paint';
 import { sound } from './sound';
 
 type Mode = 'sleep' | 'soar' | 'fan' | 'line' | 'dive' | 'rise' | 'whirl' | 'tired' | 'held' | 'shake';
@@ -18,9 +20,13 @@ export class Sylphe extends Boss {
   private dives = 0;
   private volley = 0;
   private floor: number;
+  private shine: Phaser.GameObjects.Graphics;
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, SYLPHE.width, SYLPHE.height, SYLPHE.hp);
+    this.rig = new Rig(scene, 'sylphe', SYLPHE_ART, [['t0', 'tail'], ['t1', 'tail'], ['t2', 'tail'], ['far', 'wing'], ['l1', 'leg'], ['l2', 'leg'], ['r1', 'ring'], ['r2', 'ring'], 'neck', 'body', 'head', ['near', 'wing']], 2.6);
+    this.rig.root.setDepth(22);
+    this.shine = this.rig.layer();
     this.floor = home.y;
     this.g.setDepth(22);
   }
@@ -132,60 +138,29 @@ export class Sylphe extends Boss {
   }
 
   protected paint() {
-    const g = this.g.setPosition(this.x, this.y).setScale(this.facing, 1);
-    const m = this.mode, white = this.flash > 0 && this.bare;
-    const body = white ? 0xffffff : this.raged ? 0x5b5fa0 : 0x4f86a8, pale = white ? 0xffffff : 0xdcebea, dark = white ? 0xffffff : this.raged ? 0x3d3f78 : 0x35627f;
-    const asleep = m === 'sleep', diving = m === 'dive';
-    const flap = asleep ? 26 : diving ? -6 : m === 'fan' ? -34 : Math.sin(this.clock / (m === 'tired' ? 210 : m === 'shake' ? 40 : 120)) * 30;
+    const g = this.g.setPosition(this.x, this.y).setScale(this.facing, 1), r = this.rig!, { mode: m, clock } = this;
+    const asleep = m === 'sleep', diving = m === 'dive', tired = m === 'tired' || m === 'held';
+    const flap = asleep ? 32 : diving ? -4 : m === 'fan' ? -30 : Math.sin(clock / (m === 'tired' ? 210 : m === 'shake' ? 40 : 120)) * 30;
+    if (this.raged) r.tint(0xb7a2ff); else r.tint(0xffffff);
     if (m === 'line' && this.timer < 700) {
       // 突っ込む高さと向き
-      const f = 0.25 + Math.sin(this.clock / 45) * 0.12;
-      g.fillStyle(0xff7a4a, f).fillRect(40, this.floor - 62 - this.y, 1100, 44);
+      const f = 0.22 + Math.sin(clock / 45) * 0.1, y = this.floor - 62 - this.y;
+      g.fillStyle(0xff7a4a, f).fillRect(40, y, 1100, 44).lineStyle(2, 0xffb090, f + 0.25).lineBetween(40, y, 1140, y).lineBetween(40, y + 44, 1140, y + 44);
     }
-    // 尾
-    for (let i = -1; i <= 1; i++) {
-      const y = i * 9 + Math.sin(this.clock / 230 + i) * 5;
-      g.fillStyle(INK).fillTriangle(-34, -7, -34, 11, -104, y + 4);
-      g.fillStyle(i ? dark : body).fillTriangle(-34, -4, -34, 8, -97, y + 4);
-    }
-    const wing = (side: number, c: number) => {
-      const s = side < 0 ? 0.86 : 1, x0 = side < 0 ? 6 : -4;
-      const pts = (k: number) => [
-        { x: x0 + 16 + k, y: -10 - k }, { x: x0 + 8, y: -46 * s + flap * 0.8 - k }, { x: x0 - 28 * s, y: -78 * s + flap * 1.9 - k * 1.6 },
-        { x: x0 - 74 * s - k, y: -70 * s + flap * 2.5 }, { x: x0 - 52 * s, y: -46 * s + flap * 1.8 + k }, { x: x0 - 60 * s - k, y: -34 * s + flap * 1.6 },
-        { x: x0 - 38 * s, y: -20 * s + flap + k }, { x: x0 - 40 * s, y: -7 + flap * 0.5 + k }, { x: x0 - 20, y: 6 + k },
-      ];
-      g.fillStyle(INK).fillPoints(pts(3), true);
-      g.fillStyle(c).fillPoints(pts(0), true);
-    };
-    wing(-1, dark);
-    this.blob(0, 0, 92, 48, body);
-    g.fillStyle(pale).fillEllipse(10, 9, 62, 26);
-    // 脚と、光る足環。鎖がかかるときだけ強く光る
-    this.limb(-4, 20, -8, 36, 5, 0xd9a24a);
-    this.limb(12, 20, 13, 37, 5, 0xd9a24a);
-    if (m === 'tired') g.fillStyle(0xffd872, 0.32 + Math.sin(this.clock / 80) * 0.14).fillCircle(4, 34, 34);
-    for (const x of [-7, 13]) g.lineStyle(6, INK).strokeCircle(x, 32, 7).lineStyle(3.5, m === 'tired' || this.held ? 0xffd872 : 0x9c8a62).strokeCircle(x, 32, 7);
-    // 首と頭。冠羽に大鐘の欠片
-    this.limb(36, -8, 54, asleep ? 6 : -22, 19, body);
-    const hx = 60, hy = asleep ? 8 : -28;
-    this.blob(hx, hy, 32, 28, body);
-    g.fillStyle(INK).fillTriangle(hx + 12, hy - 8, hx + 40, hy + 3, hx + 12, hy + 10);
-    g.fillStyle(0xe5ab3d).fillTriangle(hx + 13, hy - 5, hx + 35, hy + 3, hx + 13, hy + 7);
-    if (asleep) g.lineStyle(3, INK).lineBetween(hx, hy, hx + 9, hy + 1);
-    else {
-      g.fillStyle(INK).fillEllipse(hx + 5, hy - 2, 9, 10).fillStyle(this.raged ? 0xff7a4a : 0xffe08a).fillEllipse(hx + 6, hy - 2, 6, m === 'tired' ? 3 : 7);
-    }
-    g.fillStyle(0xffd872, 0.25).fillCircle(hx - 8, hy - 22, 19);
-    g.fillStyle(INK).fillTriangle(hx - 18, hy - 9, hx + 3, hy - 12, hx - 16, hy - 40);
-    g.fillStyle(0xf3bd4c).fillTriangle(hx - 14, hy - 12, hx, hy - 14, hx - 13, hy - 34);
-    wing(1, body);
-    if (!this.bare && !asleep) {
-      for (let i = 0; i < 5; i++) {
-        const a = this.clock / 150 + i * 1.26;
-        g.lineStyle(4, 0xeefaf6, 0.6).beginPath().arc(0, 0, 66 + (i % 3) * 9, a, a + 0.8).strokePath();
-      }
-    }
-    if (m === 'tired') for (let i = 0; i < 3; i++) g.fillStyle(0xeefaf6, 0.8).fillCircle(hx + 16 + Math.sin(this.clock / 200 + i * 2) * 14, hy - 26 - i * 4, 3);
+    const lean = diving ? 7 : m === 'fan' ? -11 : asleep ? 4 : Math.sin(clock / 620) * 2;
+    for (let i = 0; i < 3; i++) r.put(`t${i}`, -34, 2 + (i - 1) * 5, 180 + (i - 1) * -13 + lean + Math.sin(clock / 230 + i) * 5, 1, 1);
+    r.put('body', 0, 0, lean);
+    const deg = asleep ? -26 : diving ? 21 : 40 - flap * 1.05, fold = asleep ? 0.8 : diving ? 1.05 : 0.94 - Math.abs(flap) * 0.002;
+    r.put('near', 8, -11, deg, -fold, 1).put('far', 20, -13, deg + (asleep ? 0 : 9), -fold * 0.9, 0.9);
+    // 脚と足環。鎖がかかるときだけ強く光る
+    const sway = diving ? 38 : Math.sin(clock / 300) * 6;
+    for (const [i, x] of [[1, -7], [2, 13]]) { r.put(`l${i}`, x, 19, sway); const a = ((sway + 90) * Math.PI) / 180; r.put(`r${i}`, x + Math.cos(a) * 13, 19 + Math.sin(a) * 13, sway); }
+    const hx = asleep ? 58 : diving ? 70 : tired ? 58 : 60, hy = asleep ? 10 : diving ? -10 : tired ? -18 + Math.sin(clock / 210) * 3 : -29 + Math.sin(clock / 400) * 2;
+    r.bone('neck', hx - 5, hy + 1, 30, -4, 32).frame('head', asleep ? 'sleep' : tired ? 'tired' : this.raged || m === 'line' || diving ? 'rage' : 'head').put('head', hx, hy, asleep ? 12 : diving ? 5 : tired ? 12 : -2);
+    if (m === 'tired') { halo(g, 4, 34, 46 + Math.sin(clock / 80) * 6, 0xffd060, 0.8); star(this.shine.clear(), 3, 33, 11 + Math.sin(clock / 70) * 3); } else this.shine.clear();
+    if (!this.bare && !asleep) for (let i = 0; i < 5; i++) { const a = clock / 150 + i * 1.26; crescent(g, 0, 0, 70 + (i % 3) * 10, a, a + 1, 6, 0xeefaf6, 0.6); }
+    if (diving) for (let i = 0; i < 6; i++) { const y = -36 + i * 14, k = 60 + ((clock * 0.6 + i * 53) % 90); this.shine.fillStyle(0xffffff, 0.45).fillTriangle(-20 - k, y, -90 - k, y - 1.6, -90 - k, y + 1.6); }
+    if (m === 'tired') for (let i = 0; i < 3; i++) { const a = clock / 210 + i * 2.1; star(this.shine, hx + Math.cos(a) * 20, hy - 34 + Math.sin(a) * 5, 4.4); }
   }
+  protected get struck() { return this.flash > 0 && this.bare; }
 }

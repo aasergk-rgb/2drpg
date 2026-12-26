@@ -124,6 +124,19 @@ export function star(g: Phaser.GameObjects.Graphics, x: number, y: number, r: nu
   g.fillStyle(0x3a2410).fillPoints(at(1.4), true).fillStyle(0xffd872).fillPoints(at(1), true).fillStyle(0xfffbe8).fillCircle(x, y, r * 0.28);
 }
 
+/** 先へいくほど太くなる、弓なりの光 */
+export function crescent(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, a0: number, a1: number, w: number, color: number, alpha: number) {
+  const n = 18, at = (i: number, k: number) => { const a = a0 + ((a1 - a0) * i) / n; return { x: x + Math.cos(a) * k, y: y + Math.sin(a) * k }; };
+  const out = Array.from({ length: n + 1 }, (_, i) => at(i, r)), back = Array.from({ length: n + 1 }, (_, i) => at(n - i, r - w * ((n - i) / n)));
+  g.fillStyle(color, alpha).fillPoints([...out, ...back], true);
+}
+/** 斬撃の三日月 */
+export function slash(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, a0: number, a1: number, color: number) {
+  crescent(g, x, y, r, a0, a1, 18, color, 0.22);
+  crescent(g, x, y, r, a0 + (a1 - a0) * 0.12, a1, 11, color, 0.35);
+  crescent(g, x, y, r, a0 + (a1 - a0) * 0.25, a1, 4.5, 0xffffff, 0.9);
+}
+
 /** 部品の絵。原点は関節の位置 */
 export interface Part { box: [number, number, number, number]; draw: (c: Ctx) => void }
 export type Parts = Record<string, Part>;

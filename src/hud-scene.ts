@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import { RENDER_SCALE, VIEW_H, VIEW_W } from './config';
-import { ARMORS, WEAPONS } from './gear';
 import { TOUCH_BUTTONS, type Action, type Controls } from './controls';
 import { music } from './music';
+import { Pack } from './pack';
 import { settings, toggle } from './settings';
 import { sound } from './sound';
-import { SPELL_NAMES, VOICE_TOTAL, has, maxHp, maxMp, playTime, save, state, voices, xpToNext } from './state';
+import { SPELL_NAMES, has, maxHp, maxMp, save, state, xpToNext } from './state';
 import { objective } from './story';
 import { FONT, band, faceKey, flourish, icons, label, panel, rowGlow } from './ui';
 import { dim, lit } from './paint';
@@ -31,6 +31,8 @@ export class HudScene extends Phaser.Scene {
   private pads!: Phaser.GameObjects.Graphics;
   private padLabels: Phaser.GameObjects.Text[] = [];
   private menuButton!: Phaser.GameObjects.Image;
+  private packButton!: Phaser.GameObjects.Image;
+  pack!: Pack;
   private spell!: Phaser.GameObjects.Text;
   private hint!: Phaser.GameObjects.Text;
   private bossName!: Phaser.GameObjects.Text;
@@ -55,12 +57,13 @@ export class HudScene extends Phaser.Scene {
 
   constructor() { super('hud'); }
 
-  get busy() { return !!this.talk || !!this.choice; }
+  get busy() { return !!this.talk || !!this.choice || !!this.pack.tab; }
 
   create() {
     this.controls = this.registry.get('controls');
     this.talk = this.choice = this.boss = this.prompt_ = undefined;
     this.choiceBox = undefined;
+    this.pack = new Pack(this, this.controls);
     this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE);
 
     icons(this);
@@ -79,7 +82,9 @@ export class HudScene extends Phaser.Scene {
     this.padLabels = TOUCH_BUTTONS.map((b) => label(this, b.x, b.y, ICONS[b.action] ? '' : b.label, b.r > 40 ? 25 : 20, '#fdeec4').setAlpha(0.95));
     this.hint = label(this, VIEW_W / 2, VIEW_H - 40, '', 17, '#ffe9b8');
     this.menuButton = this.add.image(VIEW_W - 40, 36, 'ui-menu').setScale(1 / 3);
-    this.add.zone(VIEW_W - 44, 34, 88, 68).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openMenu());
+    this.add.zone(VIEW_W - 36, 34, 72, 68).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openMenu());
+    this.packButton = this.add.image(VIEW_W - 100, 36, 'ui-pack').setScale(1 / 3);
+    this.add.zone(VIEW_W - 104, 34, 64, 68).setInteractive({ useHandCursor: true }).on('pointerdown', () => { if (!this.busy) this.pack.open('gear'); });
 
     const box = panel(this, TALK_X, TALK_Y, TALK_W, TALK_H);
     const plain = { fontFamily: FONT, resolution: RENDER_SCALE, padding: { x: 2, y: 3 } };
@@ -106,11 +111,12 @@ export class HudScene extends Phaser.Scene {
     if (this.busy) {
       const pressed = this.controls.takePressed();
       if (this.talk) this.updateTalk(delta, pressed);
+      else if (this.pack.tab) this.pack.update(delta, pressed);
       else this.updateChoice(pressed);
     }
     const touch = this.registry.get('touch') as boolean;
     this.drawBars();
-    this.goal.setText(this.boss || this.quiet ? '' : objective());
+    this.goal.setText(this.boss || this.quiet || this.pack.tab ? '' : objective());
     this.goalBand.setVisible(!!this.goal.text);
     this.level.setText(`${state.level}`);
     this.spell.setText(has('quake') ? SPELL_NAMES[state.spell][0] : '').setX(98 + maxMp() * 1.5);
@@ -120,6 +126,7 @@ export class HudScene extends Phaser.Scene {
     this.coin.setY(row);
     this.gold.setY(row);
     this.menuButton.setVisible(!this.busy);
+    this.packButton.setVisible(!this.busy);
     this.hint.setText(!touch && this.prompt_ && !this.busy ? `E ${this.prompt_}` : '');
     this.drawPads(touch && !this.busy);
   }
@@ -258,40 +265,15 @@ export class HudScene extends Phaser.Scene {
     const flip = (name: 'sound' | 'music' | 'shake', i: number) => () => { toggle(name); music.fade(); this.openMenu(i); };
     this.choose({
       title: 'メニュー',
-      body: `Lv ${state.level}  次のレベルまで ${Math.max(0, xpToNext() - state.xp)}\n`
-        + `体力 +${state.stats.life}  剣 +${state.stats.sword}  魔力 +${state.stats.magic}\n`
-        + `遺声 ${voices()} / ${VOICE_TOTAL}  時間 ${playTime()}`,
       options: [
         { label: 'つづける', act: () => {} },
-        { label: '装備', note: `${WEAPONS.find((w) => w.id === state.weapon)?.name} / ${ARMORS.find((a) => a.id === state.armor)?.name}`, act: () => this.openGear() },
-        { label: `効果音:${settings.sound ? 'オン' : 'オフ'}`, act: flip('sound', 2) },
-        { label: `音楽:${settings.music ? 'オン' : 'オフ'}`, act: flip('music', 3) },
-        { label: `画面の揺れ:${settings.shake ? 'オン' : 'オフ'}`, act: flip('shake', 4) },
+        { label: `効果音:${settings.sound ? 'オン' : 'オフ'}`, act: flip('sound', 1) },
+        { label: `音楽:${settings.music ? 'オン' : 'オフ'}`, act: flip('music', 2) },
+        { label: `画面の揺れ:${settings.shake ? 'オン' : 'オフ'}`, act: flip('shake', 3) },
         { label: 'タイトルへ戻る', note: '最後に鳴らした鐘から再開します', act: () => this.toTitle() },
       ],
       cancel: () => {},
     }, cursor);
-  }
-
-  /** 剣と服を分けて並べ、数が増えても画面に収める */
-  private openGear(kind: 'weapon' | 'armor' = 'weapon') {
-    const owned = <T extends { id: string }>(list: T[]) => list.filter((g, i) => i === 0 || has(`own:${g.id}`));
-    const wear = (id: string) => () => {
-      state[kind] = id;
-      state.hp = Math.min(state.hp, maxHp());
-      save();
-      this.openGear(kind);
-    };
-    const mark = (on: boolean) => (on ? '● ' : '');
-    this.choose({
-      title: kind === 'weapon' ? '装備:剣' : '装備:服', body: '選ぶと身につけます(● が今の装備)',
-      options: [
-        ...(kind === 'weapon' ? owned(WEAPONS) : owned(ARMORS)).map((w) => ({ label: mark(state[kind] === w.id) + w.name, note: w.note, act: wear(w.id) })),
-        { label: kind === 'weapon' ? '服を選ぶ' : '剣を選ぶ', act: () => this.openGear(kind === 'weapon' ? 'armor' : 'weapon') },
-        { label: 'もどる', act: () => this.openMenu(1) },
-      ],
-      cancel: () => this.openMenu(1),
-    });
   }
 
   toTitle() {

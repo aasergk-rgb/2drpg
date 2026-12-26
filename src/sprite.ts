@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { SPRITE } from './config';
-import { type Blow, Enemy, INK, type Target } from './enemy';
+import { SPRITE_ART } from './foes';
+import { type Blow, Enemy, type Target } from './enemy';
+import { Rig, crescent } from './paint';
 import { sound } from './sound';
 
 /** 風をまとって剣をそらす精。吹いている間は無防備。鎖か震波で風をはがせる */
@@ -12,6 +14,8 @@ export class Sprite extends Enemy {
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, SPRITE.width, SPRITE.height, SPRITE.hp);
+    this.rig = new Rig(scene, 'sprite', SPRITE_ART, ['tail', ['h1', 'hand'], ['face', 'calm'], ['h2', 'hand'], ['p0', 'leaf'], ['p1', 'leaf']], 3.2);
+    this.rig.root.setDepth(20);
   }
   get flies() { return true; }
   get harmful() { return this.alive && this.mode !== 'bare'; }
@@ -55,28 +59,21 @@ export class Sprite extends Enemy {
   }
 
   protected paint() {
-    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1);
-    const white = this.flash > 0, body = white ? 0xffffff : 0x9fdcd0, pale = white ? 0xffffff : 0xdff6ee;
-    const puff = this.mode === 'inhale' ? 1 + (1 - this.timer / SPRITE.inhaleMs) * 0.3 : this.mode === 'blow' ? 0.9 : 1;
-    const sway = Math.sin(this.clock / 190) * 5;
-    g.fillStyle(INK).fillTriangle(-13, -13, 13, -13, sway, 9);
-    g.fillStyle(body).fillTriangle(-10, -14, 10, -14, sway, 5);
-    this.blob(0, -22, 31 * puff, 29 * puff, body);
-    this.blob(-7, -37 * puff, 12, 13, body);
-    g.fillStyle(pale, 0.7).fillEllipse(-5, -28, 11, 7);
-    g.fillStyle(INK).fillEllipse(3, -24, 4, this.mode === 'bare' ? 1.5 : 6).fillEllipse(11, -24, 4, this.mode === 'bare' ? 1.5 : 6);
-    if (this.mode === 'blow') g.fillEllipse(11, -14, 8, 8);
-    else g.fillEllipse(8, -15, 5, 2.5);
-    if (this.mode === 'drift' || this.mode === 'inhale') {
-      for (let i = 0; i < 3; i++) {
-        const a = this.clock / 130 + i * 2.1;
-        g.lineStyle(3, 0xeefaf6, 0.75).beginPath().arc(0, -21, 25 + i * 3, a, a + 1.35).strokePath();
-      }
+    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1), r = this.rig!, { mode } = this;
+    const puff = mode === 'inhale' ? 1 + (1 - this.timer / SPRITE.inhaleMs) * 0.3 : mode === 'blow' ? 0.94 + Math.sin(this.clock / 30) * 0.02 : 1;
+    const sway = Math.sin(this.clock / 190), veil = mode === 'drift' || mode === 'inhale';
+    r.put('tail', 0, -13, sway * 14 + (mode === 'blow' ? 16 : 0), 1, mode === 'bare' ? 0.8 : 1);
+    r.frame('face', mode === 'drift' ? 'calm' : mode === 'inhale' ? 'in' : mode).put('face', mode === 'blow' ? 3 : 0, -22, mode === 'blow' ? 6 : mode === 'bare' ? Math.sin(this.clock / 120) * 10 : sway * 3, puff, puff);
+    r.put('h1', -13 * puff, -15 + sway * 2, -30).put('h2', 14 * puff, -14 - sway * 2, mode === 'blow' ? -40 : 10);
+    if (veil) for (let i = 0; i < 4; i++) {
+      const a = this.clock / 130 + i * 1.57, R = 24 + (i % 2) * 5;
+      crescent(g, 0, -21, R, a, a + 1.4, 4, 0xeefff8, 0.75);
     }
-    if (this.mode === 'blow') {
-      for (let i = 0; i < 9; i++) {
-        const t = (this.clock / 520 + i / 9) % 1;
-        g.lineStyle(3, 0xeefaf6, 0.7 * (1 - t)).lineBetween(18 + t * SPRITE.reach, -18 + (i % 5 - 2) * (6 + t * 18), 18 + t * SPRITE.reach + 34, -18 + (i % 5 - 2) * (7 + t * 19));
+    for (let i = 0; i < 2; i++) { const a = this.clock / 210 + i * 3.1; r.show(`p${i}`, veil).put(`p${i}`, Math.cos(a) * 29, -21 + Math.sin(a) * 15, a * 80); }
+    if (mode === 'blow') {
+      for (let i = 0; i < 12; i++) {
+        const t = (this.clock / 520 + i / 12) % 1, k = i % 5 - 2, x = 18 + t * SPRITE.reach, y = -17 + k * (6 + t * 18) + Math.sin(t * 9 + i) * 3;
+        g.fillStyle(0xeefff8, (1 - t) * 0.75).fillTriangle(x, y, x + 46, y + k * 2 - 1.7, x + 46, y + k * 2 + 1.7);
       }
     }
   }

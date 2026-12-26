@@ -1,8 +1,10 @@
 import type Phaser from 'phaser';
 import type { Grid } from './areas';
 import { BUG } from './config';
-import { type Blow, Enemy, INK, type Target } from './enemy';
+import { BUG_ART } from './foes';
+import { type Blow, Enemy, type Target } from './enemy';
 import { hasFloor } from './level';
+import { Rig, halo, star } from './paint';
 import { sound } from './sound';
 
 /** 近づくと火がつき、しばらくして爆発する。斬って押し返せば、ほかの敵を巻きこめる */
@@ -15,6 +17,8 @@ export class Bug extends Enemy {
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, BUG.width, BUG.height, BUG.hp);
+    this.rig = new Rig(scene, 'bug', BUG_ART, [['b0', 'leg'], ['b1', 'leg'], ['b2', 'leg'], 'fuse', 'head', 'shell', ['l0', 'leg'], ['l1', 'leg'], ['l2', 'leg']], 3.2);
+    this.rig.root.setDepth(20);
     this.body.setGravityY(BUG.gravity).setMaxVelocityY(700);
   }
 
@@ -53,20 +57,21 @@ export class Bug extends Enemy {
   }
 
   protected paint() {
-    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1);
+    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1), r = this.rig!;
     const blink = this.lit && Math.sin(this.clock / (this.timer < 350 ? 22 : 55)) > 0;
-    const shell = this.flash > 0 || blink ? 0xffe08a : 0xb5503c;
-    const step = Math.sin(this.clock / 50) * 4;
-    for (const [x, d] of [[-10, 1], [0, -1], [10, 1]]) {
-      g.lineStyle(4, INK).lineBetween(x, -8, x + step * d, 0);
+    const swell = this.lit ? 1 + (1 - Math.max(0, this.timer) / BUG.fuseMs) * 0.25 : 1, beat = this.clock / 50;
+    const y = -12 + Math.sin(beat * 2) * 0.6, shake = this.lit ? Math.sin(this.clock / 13) * 1.1 : 0;
+    for (let i = 0; i < 3; i++) {
+      const x = -10 + i * 9, s = Math.sin(beat + i * 2.1) * 22;
+      r.put(`b${i}`, x + 3, -9, -s + 4).put(`l${i}`, x, -8, s - 6);
     }
-    const swell = this.lit ? 1 + (1 - Math.max(0, this.timer) / BUG.fuseMs) * 0.25 : 1;
-    this.blob(-2, -14, 32 * swell, 25 * swell, shell);
-    g.lineStyle(2.5, INK).lineBetween(-2, -26 * swell, -2, -4);
-    g.fillStyle(0x4a2a2a).fillCircle(-9, -17, 3).fillCircle(6, -18, 3).fillCircle(-8, -9, 2.4);
-    this.blob(16, -11, 12, 12, 0x4a3b3a);
-    g.fillStyle(0xffe08a).fillCircle(18, -12, 2.4);
-    g.lineStyle(3, INK).lineBetween(-6, -26 * swell, -12, -36);
-    if (this.lit) g.fillStyle(0xffd872).fillCircle(-12, -37, 4 + step * 0.5).fillStyle(0xffffff).fillCircle(-12, -37, 2);
+    r.frame('shell', blink ? 'hot' : 'shell').put('shell', -2 + shake, y - (swell - 1) * 9, Math.sin(beat) * 1.6, swell, swell);
+    r.put('head', 15 + (swell - 1) * 12, -10 + Math.sin(beat) * 0.8, this.lit ? -8 : 0).put('fuse', -5, y - 11 * swell, Math.sin(this.clock / 160) * 9);
+    if (this.lit) {
+      const fx = -11, fy = y - 21 * swell;
+      halo(g, fx, fy, 15 + Math.sin(this.clock / 24) * 4, 0xffb040, 0.9);
+      star(g, fx, fy, 4 + Math.sin(this.clock / 19) * 1.4);
+      for (let i = 0; i < 4; i++) { const t = (this.clock / 260 + i / 4) % 1; g.fillStyle(0xffd872, 1 - t).fillCircle(fx - 4 * i * t + 5 * t, fy - 12 * t - i * 2 * t, 1.5 * (1 - t) + 0.3); }
+    }
   }
 }

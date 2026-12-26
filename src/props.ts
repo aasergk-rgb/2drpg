@@ -18,7 +18,8 @@ export class Gate {
     const cx = (x + 0.5) * TILE, y = top * TILE;
     this.box = scene.add.zone(cx, y + this.h / 2, TILE, this.h);
     scene.physics.add.existing(this.box, true);
-    this.g = scene.add.graphics({ x: cx, y }).setDepth(fog ? 35 : 9);
+    // 地形や洞窟の壁、大樹の絵(10〜11)より手前に置く。奥だと、閉じていても見えない
+    this.g = scene.add.graphics({ x: cx, y }).setDepth(fog ? 35 : 11.5);
     this.open = open;
     this.lift = open ? 1 : 0;
     if (fog && !open) {

@@ -1,10 +1,15 @@
 import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { GREAT_BELL as B, TILE } from './config';
-import { type Blow, Boss, INK, type Target } from './enemy';
+import { type Blow, Boss, type Target } from './enemy';
+import { BELL_ART } from './giants';
+import { Rig, halo } from './paint';
 import { sound } from './sound';
 
 type Mode = 'sleep' | 'hover' | 'chase' | 'shake' | 'drop' | 'down' | 'voices' | 'sea' | 'side' | 'swing' | 'charge';
+
+/** 鐘の面に浮かぶ顔の位置 */
+const FACES = [[-25, -26], [27, -30], [-17, 14], [31, 22], [-42, 46], [12, 44]];
 
 /**
  * 砕けた大鐘。宙に浮いている間は何も通さない。
@@ -18,11 +23,15 @@ export class GreatBell extends Boss {
   private from = 1;
   private raged = false;
   private floor: number;
+  private shine: Phaser.GameObjects.Graphics;
   /** 予告と霧。本体の位置や傾きに左右されないよう、別に描く */
   private fx: Phaser.GameObjects.Graphics;
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, { x: home.x, y: home.y - B.altitude }, B.width, B.height, B.hp);
+    this.rig = new Rig(scene, 'greatbell', BELL_ART, ['loop', 'tongue', 'body', ...FACES.map((_, i) => [`f${i}`, 'face'] as [string, string]), 'crack'], 2.6);
+    this.rig.root.setDepth(22);
+    this.shine = this.rig.layer();
     this.floor = home.y;
     this.g.setDepth(22);
     this.fx = scene.add.graphics().setDepth(21);
@@ -155,62 +164,37 @@ export class GreatBell extends Boss {
   }
 
   protected paint() {
-    const f = this.fx.clear(), g = this.g;
-    const { mode, clock, x, y } = this, W = this.grid.cols * TILE;
+    const f = this.fx.clear(), g = this.g, r = this.rig!, { mode, clock, x, y } = this, W = this.grid.cols * TILE;
     if (mode === 'sea') {
       const on = this.timer <= B.seaOnMs, floor = this.floor;
-      for (let i = 0; i < 24; i++) {
-        const px = ((i + 0.5) / 24) * W + Math.sin(clock / 300 + i * 2) * 12, up = on ? 30 + Math.sin(clock / 170 + i * 1.7) * 9 : 7;
-        f.fillStyle(on ? 0xb7a4d6 : 0xff9ac0, on ? 0.6 : 0.4 + Math.sin(clock / 70) * 0.2).fillEllipse(px, floor - up / 2, 78, up + 14);
+      if (on) f.fillGradientStyle(0xb7a4d6, 0xb7a4d6, 0x8a72b8, 0x8a72b8, 0, 0, 0.8, 0.8).fillRect(0, floor - 46, W, 46);
+      for (let i = 0; i < 30; i++) {
+        const px = ((i + 0.5) / 30) * W + Math.sin(clock / 300 + i * 2) * 12, up = on ? 30 + Math.sin(clock / 170 + i * 1.7) * 9 : 7;
+        halo(f, px, floor - up / 2, on ? 44 : 26, on ? 0xd2c2ee : 0xff8ab8, on ? 0.55 : 0.4 + Math.sin(clock / 70) * 0.2);
       }
       if (on) for (let i = 0; i < 9; i++) {
         const px = ((clock * 0.05 + i * 137) % W), a = Math.sin(clock / 260 + i * 1.3);
-        if (a > 0) f.fillStyle(0xf3efe6, a * 0.8).fillEllipse(px, floor - 26, 17, 21).fillStyle(INK, a).fillEllipse(px, floor - 21, 5, 6);
+        if (a > 0) f.fillStyle(0xf3efe6, a * 0.8).fillEllipse(px, floor - 26, 17, 21).fillStyle(0x3a2436, a).fillEllipse(px - 3.6, floor - 29, 3, 4).fillEllipse(px + 3.6, floor - 29, 3, 4).fillEllipse(px, floor - 21, 5, 7);
       }
     }
-    if (mode === 'side' || mode === 'swing') for (let i = 0; i <= 22; i++) {
-      const p = this.arc(i / 22);
-      f.fillStyle(0xff9a5a, 0.5).fillCircle(p.x, p.y + 40, 4.5);
-    }
-    if (mode === 'chase' || mode === 'shake') f.fillStyle(0xff7a4a, mode === 'shake' ? 0.3 : 0.13).fillRect(x - B.width / 2, y, B.width, this.floor - y);
+    if (mode === 'side' || mode === 'swing') for (let i = 0; i <= 22; i++) { const p = this.arc(i / 22); f.fillStyle(0xff9a5a, 0.65).fillCircle(p.x, p.y + 40, 3.4 + Math.sin(clock / 90 - i * 0.6) * 1.3); }
+    if (mode === 'chase' || mode === 'shake') { const a = mode === 'shake' ? 0.32 : 0.14; f.fillGradientStyle(0xff7a4a, 0xff7a4a, 0xff7a4a, 0xff7a4a, a * 0.3, a * 0.3, a, a).fillRect(x - B.width / 2, y, B.width, this.floor - y); f.lineStyle(2, 0xffb090, a * 2).strokeEllipse(x, this.floor - 2, B.width, 10); }
     if (mode === 'charge') {
       const t = 1 - this.timer / B.chargeMs;
+      halo(f, x, y, 130, 0xff9a80, 0.2 + t * 0.4);
       for (let i = 0; i < 3; i++) f.lineStyle(4, 0xffb0a0, 0.25 + t * 0.55).strokeCircle(x, y, 90 + (1 - ((clock / 700 + i / 3) % 1)) * 150);
     }
     const vx = this.body.velocity.x, tilt = mode === 'swing' ? (x - W / 2) * 0.0016 : mode === 'down' ? 0.1 : Phaser.Math.Clamp(vx * 0.0006, -0.2, 0.2) + Math.sin(clock / 420) * 0.03;
     g.setPosition(x, y).setRotation(tilt);
-    const white = this.flash > 0, c = (n: number) => (white ? 0xffffff : n), open = mode === 'down';
-    const metal = c(this.raged ? 0xa8705a : 0xb98a45), light = c(this.raged ? 0xd99a78 : 0xe5bd66), dark = c(0x7a5636);
-    const shape = (k: number) => [
-      { x: -20 - k, y: -66 - k }, { x: 20 + k, y: -66 - k }, { x: 39 + k, y: -44 }, { x: 47 + k, y: 0 }, { x: 55 + k, y: 32 }, { x: 72 + k, y: 56 + k }, { x: -72 - k, y: 56 + k }, { x: -55 - k, y: 32 }, { x: -47 - k, y: 0 }, { x: -39 - k, y: -44 },
-    ];
-    // 吊り手と、4つの欠片をつなぐ霧
-    g.lineStyle(13, INK).strokeCircle(0, -76, 15).lineStyle(7, dark).strokeCircle(0, -76, 15);
-    // 舌
-    const lick = Math.sin(clock / (mode === 'charge' ? 70 : 330)) * 13;
-    g.lineStyle(11, INK).lineBetween(0, 20, lick, 68).lineStyle(6, dark).lineBetween(0, 20, lick, 68);
-    g.fillStyle(INK).fillCircle(lick, 72, 15).fillStyle(dark).fillCircle(lick, 72, 11.5);
-    g.fillStyle(INK).fillPoints(shape(4), true).fillStyle(metal).fillPoints(shape(0), true);
-    g.fillStyle(light, 0.8).fillPoints([{ x: -17, y: -61 }, { x: -6, y: -61 }, { x: -21, y: 30 }, { x: -41, y: 48 }, { x: -38, y: 0 }, { x: -31, y: -42 }], true);
-    g.fillStyle(dark).fillRect(-46, -8, 92, 5).fillRect(-54, 30, 108, 6).fillRect(-38, -44, 76, 4);
-    // 割れ目。開いている間は中の光がこぼれる
-    const glow = open ? 0xffe9a0 : 0x9d86c8, wide = open ? 1.9 + Math.sin(clock / 70) * 0.3 : 1;
-    for (const line of [[[-2, -64], [9, -38], [-7, -14], [11, 12], [0, 54]], [[-7, -14], [-29, -2], [-34, 22], [-58, 40]], [[11, 12], [31, 4], [40, -20]]]) {
-      for (const [w, col, a] of [[8 * wide, INK, 1], [4.6 * wide, glow, 0.95]] as const) {
-        g.lineStyle(w, col, a);
-        for (let i = 1; i < line.length; i++) g.lineBetween(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]);
-      }
-    }
+    const open = mode === 'down', cry = mode === 'charge' || mode === 'voices';
+    r.put('loop', 0, -76).put('tongue', 0, 18, -Math.sin(clock / (mode === 'charge' ? 70 : 330)) * 12).frame('body', this.raged ? 'rage' : 'body').put('body', 0, 0).frame('crack', open ? 'open' : 'crack').put('crack', 0, 0);
     // 金属に浮かぶ、声を奪われた人々の顔
-    for (const [i, [fx, fy]] of [[-25, -24], [27, -30], [-16, 12], [29, 26], [-42, 46], [8, 44]].entries()) {
-      const a = 0.32 + Math.sin(clock / 500 + i * 1.9) * 0.22, cry = mode === 'charge' || mode === 'voices';
-      g.fillStyle(c(0xf3e6c8), a).fillEllipse(fx, fy, 15, 18).fillStyle(INK, a + 0.2).fillEllipse(fx - 3, fy - 2, 2.6, 3.4).fillEllipse(fx + 3, fy - 2, 2.6, 3.4).fillEllipse(fx, fy + 5, 4, cry ? 6.5 : 2.4);
-    }
-    g.setRotation(0);
+    FACES.forEach(([fx, fy], i) => r.frame(`f${i}`, cry ? 'cry' : 'face').put(`f${i}`, fx, fy + Math.sin(clock / 700 + i) * 1.5, Math.sin(i * 5) * 9).fade(`f${i}`, 0.42 + Math.sin(clock / 500 + i * 1.9) * 0.28));
+    const s = this.shine.clear();
     if (open) {
-      g.fillStyle(0xffe9a0, 0.13 + Math.sin(clock / 90) * 0.05).fillCircle(0, 0, 96);
-      const t = this.timer / B.downMs;
-      if (t < 0.3) g.lineStyle(3, 0xff7a4a, 0.7).strokeCircle(0, 0, 84);
-    }
+      halo(f, x, y, 130 + Math.sin(clock / 90) * 8, 0xffd060, 0.6);
+      for (const [a, b] of [[4, -26], [2, 0], [-30, 12]]) halo(s, a, b, 34 + Math.sin(clock / 80 + a) * 6, 0xffe090, 0.6);
+      if (this.timer / B.downMs < 0.3) f.lineStyle(3, 0xff7a4a, 0.7).strokeCircle(x, y, 84);
+    } else for (const [a, b] of [[4, -30], [-28, 4]]) halo(s, a, b, 22, 0x9a7ae0, 0.35 + Math.sin(clock / 300) * 0.12);
   }
 }

@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { SERPENT } from './config';
-import { type Blow, Enemy, INK, type Target } from './enemy';
+import { SERPENT_ART } from './foes';
+import { type Blow, Enemy, type Target } from './enemy';
+import { Rig } from './paint';
 import { sound } from './sound';
 import type { Pool } from './water';
 
@@ -15,6 +17,8 @@ export class Serpent extends Enemy {
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }, private pool: Pool) {
     super(scene, grid, home, SERPENT.width, SERPENT.height, SERPENT.hp);
+    this.rig = new Rig(scene, 'serpent', SERPENT_ART, [['tail', 'tail'], ...Array.from({ length: 11 }, (_, i) => [`s${10 - i}`, 'seg'] as [string, string]), ['f1', 'fin'], ['f2', 'fin'], ['f3', 'fin'], 'head'], 3.2);
+    this.rig.root.setDepth(20);
     this.timer = 600 + Math.random() * 700;
   }
   get flies() { return true; }
@@ -62,26 +66,26 @@ export class Serpent extends Enemy {
   }
 
   protected paint() {
-    const g = this.g.setPosition(this.x, this.feet).setScale(1);
-    const white = this.flash > 0, aim = this.mode === 'aim';
-    const body = white ? 0xffffff : aim ? 0xc9705a : 0x4f9a8a, belly = white ? 0xffffff : 0xcfe8c8, f = this.facing;
+    const g = this.g.setPosition(this.x, this.feet).setScale(1), r = this.rig!;
+    const aim = this.mode === 'aim', hot = aim || this.mode === 'dash', f = this.facing;
     // 頭の通ったあとを胴がたどる。止まっているときは波打たせる
     const pts = Array.from({ length: 11 }, (_, i) => {
       const t = this.trail[Math.min(this.trail.length - 1, i * 3)] ?? { x: this.x, y: this.y };
       const lag = Math.hypot(t.x - this.x, t.y - this.y), need = i * 7.5, more = Math.max(0, need - lag);
       return { x: t.x - f * more - this.x, y: t.y - this.feet + Math.sin(this.clock / (this.stranded ? 60 : 150) - i * 0.75) * Math.min(7, i * 1.4) };
     });
-    for (let i = 10; i >= 0; i--) g.fillStyle(INK).fillCircle(pts[i].x, pts[i].y, 12.5 - i * 0.85);
-    for (let i = 10; i >= 0; i--) g.fillStyle(body).fillCircle(pts[i].x, pts[i].y, 10 - i * 0.8);
-    for (let i = 8; i >= 1; i--) g.fillStyle(belly, 0.8).fillCircle(pts[i].x, pts[i].y + 4, 4.4 - i * 0.35);
-    const { x, y } = pts[0];
-    g.fillStyle(INK).fillTriangle(x - f * 5, y - 8, x - f * 20, y - 21, x - f * 14, y - 4);
-    g.fillStyle(0xe8b95a).fillTriangle(x - f * 6, y - 8, x - f * 17, y - 17, x - f * 12, y - 5);
-    this.blob(x + f * 7, y, 27, 20, body);
-    g.fillStyle(INK).fillCircle(x + f * 11, y - 4, 3.6).fillStyle(aim ? 0xff7a4a : 0xffe08a).fillCircle(x + f * 11.5, y - 4, 2.1);
+    const size = (i: number) => 1.04 - i * 0.068;
+    // 胴の輪郭。節のすき間も埋める
+    for (let i = 10; i >= 0; i--) g.fillStyle(hot ? 0x4a2030 : 0x17353c).fillCircle(pts[i].x, pts[i].y, 10 * size(i) + 1.6);
+    const deg = (i: number) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(10, i + 1)]; return Phaser.Math.RadToDeg(Math.atan2((a.y - b.y) * f, (a.x - b.x) * f)); };
+    for (let i = 10; i >= 0; i--) r.frame(`s${i}`, hot ? 'hot' : 'seg').put(`s${i}`, pts[i].x, pts[i].y, Phaser.Math.Clamp(deg(i), -80, 80), f * size(i), size(i));
+    r.put('tail', pts[10].x, pts[10].y, deg(10) + Math.sin(this.clock / 130) * 12, f * 0.9, 0.9);
+    ([['f1', 2], ['f2', 4], ['f3', 6]] as const).forEach(([slot, i]) => r.put(slot, pts[i].x, pts[i].y - 7.6 * size(i), deg(i) + Math.sin(this.clock / 170 - i) * 7, f * size(i), size(i)));
+    const { x, y } = pts[0], look = hot ? Phaser.Math.RadToDeg(Math.atan2(Math.sin(this.angle) * f, Math.cos(this.angle) * f)) : Math.sin(this.clock / 300) * 5;
+    r.frame('head', hot ? 'rage' : 'head').put('head', x + f * 4, y, Phaser.Math.Clamp(look, -70, 70), f, 1);
     if (aim) {
       const a = this.angle;
-      g.lineStyle(2.5, 0xff9a7a, 0.55).lineBetween(x + Math.cos(a) * 26, y + Math.sin(a) * 26, x + Math.cos(a) * 190, y + Math.sin(a) * 190);
+      for (let i = 0; i < 7; i++) g.lineStyle(2.6, 0xff8a5a, 0.75 * (1 - i / 7)).lineBetween(x + Math.cos(a) * (28 + i * 24), y + Math.sin(a) * (28 + i * 24), x + Math.cos(a) * (44 + i * 24), y + Math.sin(a) * (44 + i * 24));
     }
   }
 }

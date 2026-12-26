@@ -1,8 +1,10 @@
 import type Phaser from 'phaser';
 import type { Grid } from './areas';
 import { GOLEM } from './config';
-import { type Blow, Enemy, INK, type Target } from './enemy';
+import { GOLEM_ART } from './foes';
+import { type Blow, Enemy, type Target } from './enemy';
 import { hasFloor } from './level';
+import { Rig, halo, star } from './paint';
 import { sound } from './sound';
 
 /** 岩の殻で剣をはじく人形。地面を叩いて波を起こす。震波で殻が割れる */
@@ -15,6 +17,8 @@ export class Golem extends Enemy {
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, GOLEM.width, GOLEM.height, GOLEM.hp);
+    this.rig = new Rig(scene, 'golem', GOLEM_ART, ['footB', 'armB', 'foot', 'torso', 'head', 'arm'], 3.2);
+    this.rig.root.setDepth(20);
     this.body.setGravityY(GOLEM.gravity).setMaxVelocityY(700);
   }
 
@@ -57,24 +61,16 @@ export class Golem extends Enemy {
   }
 
   protected paint() {
-    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1);
-    const white = this.flash > 0;
-    const rock = white ? 0xffffff : this.shell ? 0x7c8088 : 0xb0764e, dark = white ? 0xffffff : this.shell ? 0x5c6068 : 0x84523a;
-    const up = this.mode === 'raise' ? Math.min(1, (GOLEM.telegraphMs - this.timer) / 300) : 0;
-    const sway = this.mode === 'walk' ? Math.sin(this.clock / 190) * 3 : 0;
-    const stone = (x: number, y: number, w: number, h: number, c: number) => {
-      g.fillStyle(INK).fillRoundedRect(x - w / 2 - 2.5, y - h / 2 - 2.5, w + 5, h + 5, 8);
-      g.fillStyle(c).fillRoundedRect(x - w / 2, y - h / 2, w, h, 6);
-    };
-    stone(-15, -9, 18, 18, dark);
-    stone(15, -9, 18, 18, dark);
-    stone(-30, -34 - up * 34 + sway, 17, 32, dark);
-    stone(0, -36, 48, 40, rock);
-    g.fillStyle(0xffb04a, 0.9).fillCircle(5, -34, 6 + up * 3).fillStyle(0xfff0c0).fillCircle(5, -34, 3);
-    if (this.shell) g.lineStyle(2, INK, 0.5).lineBetween(-18, -48, -8, -36).lineBetween(-8, -36, -15, -24);
-    stone(6, -62, 28, 20, rock);
-    g.fillStyle(this.mode === 'raise' ? 0xff7a4a : 0xffd872).fillRect(8, -65, 5, 5).fillRect(15, -65, 4, 5);
-    stone(29, -32 - up * 38 - sway, 19, 34, rock);
-    if (this.mode === 'stun') for (let i = 0; i < 3; i++) g.fillStyle(0xffd872).fillCircle(6 + Math.cos(this.clock / 180 + i * 2.1) * 20, -82 + Math.sin(this.clock / 180 + i * 2.1) * 5, 3);
+    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1), r = this.rig!, { mode, shell } = this;
+    const up = mode === 'raise' ? Math.min(1, (GOLEM.telegraphMs - this.timer) / 300) : 0, walk = mode === 'walk' && Math.abs(this.body.velocity.x) > 4;
+    const beat = this.clock / 190, s = walk ? Math.sin(beat) : 0, slam = mode === 'rest' && this.timer > GOLEM.restMs - 420, down = mode === 'stun' ? 5 : slam ? 4 : 0;
+    r.put('foot', 14 + s * 4, -9 - Math.max(0, Math.cos(beat) * (walk ? 4 : 0))).put('footB', -14 - s * 4, -9 - Math.max(0, -Math.cos(beat) * (walk ? 4 : 0)));
+    const ty = -36 + down - up * 2 + Math.sin(this.clock / 520) * 0.8;
+    r.frame('torso', shell ? 'torso' : 'bare').put('torso', 0, ty, s * 2 - up * 5 + (slam ? 7 : 0));
+    r.frame('head', mode === 'stun' ? 'dizzy' : mode === 'raise' ? (shell ? 'rage' : 'bareRage') : shell ? 'head' : 'bareHead').put('head', 5 - up * 3 + (slam ? 4 : 0), ty - 17, mode === 'stun' ? Math.sin(this.clock / 130) * 9 : s * -2);
+    const swing = slam ? 26 : mode === 'stun' ? 6 : 0;
+    r.frame('arm', shell ? 'arm' : 'armC').put('arm', 27, ty - 10 - up * 9, -s * 9 - up * 158 - swing).put('armB', -27, ty - 10 - up * 9, s * 9 - up * 200 + swing);
+    if (mode === 'stun') for (let i = 0; i < 3; i++) { const a = this.clock / 180 + i * 2.1; star(g, 6 + Math.cos(a) * 24, -80 + Math.sin(a) * 6, 4.6); }
+    if (up > 0) halo(g, 5, ty, 26 * up, 0xff8a34, 0.6);
   }
 }

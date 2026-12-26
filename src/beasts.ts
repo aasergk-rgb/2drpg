@@ -1,7 +1,7 @@
 import { type Ctx, type Parts, css, dim, glow, line, lit, mix, oval, poly, rand, shape, vertical } from './paint';
 
 /** 付け根をぼかして、体になじませる */
-function melt(c: Ctx, from: number, to: number) {
+export function melt(c: Ctx, from: number, to: number) {
   c.save();
   c.globalCompositeOperation = 'destination-out';
   c.fillStyle = vertical(c, Math.min(from, to), Math.max(from, to), [0, css(0, from < to ? 1 : 0)], [1, css(0, from < to ? 0 : 1)]);
@@ -10,7 +10,7 @@ function melt(c: Ctx, from: number, to: number) {
 }
 
 /** 毛並み。形の中だけに、流れに沿った短い線を重ねる */
-function fur(c: Ctx, d: string, col: number, n: number, [x0, y0, x1, y1]: [number, number, number, number], dx: number, dy: number, seed = 1) {
+export function fur(c: Ctx, d: string, col: number, n: number, [x0, y0, x1, y1]: [number, number, number, number], dx: number, dy: number, seed = 1) {
   c.save();
   c.clip(new Path2D(d));
   for (let i = 0; i < n; i++) {
