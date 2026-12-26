@@ -47,6 +47,8 @@ export abstract class Enemy {
     this.gold = Math.round(this.gold * ELITE.gold);
     this.bonus = ELITE.xp;
   }
+  /** 触れたとみなす範囲を、上から削る幅。大きいほど跳び越えやすい */
+  readonly headroom: number = 4;
   /** 触れると傷つく状態か */
   get harmful() { return this.alive; }
   get isBoss() { return false; }

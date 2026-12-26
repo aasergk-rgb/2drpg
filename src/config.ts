@@ -117,8 +117,8 @@ export const BOAR = {
 };
 
 export const STAG = {
-  width: 84, height: 72, hp: 560, xp: 130, gravity: 1500,
-  charge: 470, leapY: 640, stunMs: 2500,
+  width: 84, height: 72, hp: 440, xp: 130, gravity: 1500,
+  charge: 430, leapY: 640, stunMs: 2500,
   /** 壁にぶつかって動けない間に受けるダメージの倍率 */
   stunBonus: 1.5,
   /** 霧をまとっている間に受けるダメージの倍率 */
@@ -139,7 +139,7 @@ export const GOLEM = {
 };
 
 export const FORGE = {
-  width: 112, height: 140, hp: 1300, xp: 260, gravity: 1500, walk: 62,
+  width: 112, height: 140, hp: 1100, xp: 260, gravity: 1500, walk: 62,
   /** 胸が閉じている間に受ける割合 */
   closed: 0.08,
   /** 胸を開かせるのに必要な響弾の数 */
@@ -196,13 +196,24 @@ export const MIRROR = { width: 26, height: 46, hp: 105, xp: 48, gold: 20, sight:
 export const SERPENT = { width: 58, height: 26, hp: 74, xp: 38, gold: 16, sight: 330, telegraphMs: 520, dash: 430, dashMs: 620, restMs: 1300 };
 
 export const CHOIR = {
-  width: 44, height: 78, hp: 1900, xp: 620,
+  width: 44, height: 78, hp: 1500, xp: 620,
   altitude: 252,
   chargeMs: 3300,
   /** 合唱を止めたあと、床まで降りてくる時間 */
   revealMs: 4900,
-  pillarMs: 850,
+  pillarMs: 950,
   pillarOnMs: 620,
+};
+
+/** 倒れても、その場で一度だけ立ち上がれる助け */
+export const RESCUE = {
+  hearts: 4,
+  invulnerableMs: 2600,
+  /** 同じボスにこの回数負けると、ノノの灯がともる */
+  losses: 2,
+  /** 鈴のお守りの値段と、持てる数 */
+  price: 150,
+  max: 3,
 };
 
 /** 終章の強い敵。既出の敵に金色の光をまとわせる */
@@ -224,8 +235,8 @@ export const OLGA = {
 };
 
 export const GREAT_BELL = {
-  width: 116, height: 124, hp: 2300, xp: 900, altitude: 300,
+  width: 116, height: 124, hp: 1950, xp: 900, altitude: 300,
   downMs: 2700, chargeMs: 3200, swingMs: 2100,
   /** 床を霧が覆う前の予兆と、覆っている時間 */
-  seaMs: 1500, seaOnMs: 2100,
+  seaMs: 1800, seaOnMs: 1800,
 };

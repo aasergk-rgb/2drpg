@@ -5,7 +5,7 @@ import { Bat } from './bat';
 import { Bell } from './bell';
 import { Boar } from './boar';
 import { Bug } from './bug';
-import { BUG, CHAIN, ECHO, PLAYER, QUAKE, RENDER_SCALE, SILENCE, TILE, VIEW_H, VIEW_W } from './config';
+import { BUG, CHAIN, ECHO, PLAYER, QUAKE, RESCUE, RENDER_SCALE, SILENCE, TILE, VIEW_H, VIEW_W } from './config';
 import type { Controls } from './controls';
 import type { Blow, Boss, Enemy, Shot } from './enemy';
 import { Forge } from './forge';
@@ -41,7 +41,7 @@ import { Pool } from './water';
 import { Crumble, Wind, drawChain, drawRing } from './wind';
 
 interface Echo { x: number; y: number; vx: number; vy: number; left: number; blade?: boolean }
-interface Wave { x: number; y: number; dir: number; left: number; wind?: boolean }
+interface Wave { x: number; y: number; dir: number; left: number; wind?: boolean; speed?: number }
 type Catch = { x: number; y: number; ring?: boolean; foe?: Enemy };
 interface Drop { x: number; y: number; vy: number; life: number; coin?: number; vx?: number }
 interface Crack extends Rect { id: string; g: Phaser.GameObjects.Graphics }
@@ -93,6 +93,8 @@ export class StageScene extends Phaser.Scene {
   private mushrooms: Mushroom[] = [];
   private people: Person[] = [];
   private echoes: Echo[] = [];
+  /** ノノの灯がともっているか */
+  private light = false;
   private waves: Wave[] = [];
   private drops: Drop[] = [];
   private fx!: Phaser.GameObjects.Graphics;
@@ -139,6 +141,7 @@ export class StageScene extends Phaser.Scene {
     this.controls = this.registry.get('controls');
     this.hud = this.scene.get('hud') as HudScene;
     this.hud.showBoss();
+    this.light = false;
     this.hud.quiet = area.id === 'epilogue';
     this.physics.world.resume();
     this.grid = new Grid(area.cols, area.rows);
@@ -285,7 +288,7 @@ export class StageScene extends Phaser.Scene {
     };
     boss.onWave = (x, dir) => this.waves.push(kind === 'sylphe' || kind === 'choir'
       ? { x: x + dir * 40, y: at.y, dir, left: this.worldW, wind: true }
-      : { x: x + dir * 40, y: kind === 'stag' || kind === 'forge' ? boss.feet : at.y, dir, left: kind === 'stag' ? 620 : kind === 'forge' ? 340 : kind === 'olga' ? 460 : 640 });
+      : { x: x + dir * 40, y: kind === 'stag' || kind === 'forge' ? boss.feet : at.y, dir, left: kind === 'stag' ? 460 : kind === 'forge' ? 300 : kind === 'olga' ? 400 : 440, speed: kind === 'stag' ? 240 : kind === 'forge' ? 270 : 310 });
     boss.onRain = (xs) => {
       this.shake(500, 0.004);
       xs.forEach((x) => this.rocks.push(new Rock(this, x, 2 * TILE, true)));
@@ -443,6 +446,13 @@ export class StageScene extends Phaser.Scene {
 
   // --- 物語と移動 ---
 
+  /** 同じボスに続けて負けた人を、ノノが一度だけ助ける */
+  private kindle() {
+    if ((state.losses[this.area.boss!.flag] ?? 0) < RESCUE.losses) return;
+    this.light = true;
+    this.hud.toast('ノノの灯がともった(倒れても、一度だけ立ち上がれる)');
+  }
+
   private playMusic() {
     const { id, boss } = this.area;
     if (boss && this.boss?.alive) {
@@ -490,7 +500,7 @@ export class StageScene extends Phaser.Scene {
     if (this.boss?.alive && !this.boss.awake && col > this.area.boss!.wakeAt) {
       this.gates.find((g) => g.id === 'arena')?.set(false);
       sound.gate();
-      const begin = () => { setFlag(`intro:${this.area.id}`); sound.roar(); this.shake(500, 0.004); this.boss?.wake(); this.playMusic(); };
+      const begin = () => { setFlag(`intro:${this.area.id}`); sound.roar(); this.shake(500, 0.004); this.boss?.wake(); this.playMusic(); this.kindle(); };
       if (has(`intro:${this.area.id}`)) begin();
       else this.hud.say(this.area.boss!.intro, begin);
       return;
@@ -573,12 +583,13 @@ export class StageScene extends Phaser.Scene {
   }
 
   private openShop() {
+    const charm = { id: 'charm', name: '鈴のお守り', note: `倒れたとき、一度だけその場で立ち上がれる(持てるのは${RESCUE.max}つまで)`, price: RESCUE.price };
     const goods = [
       ...WEAPONS.filter((w) => w.price).map((w) => ({ ...w, buy: () => { state.weapon = w.id; } })),
       ...ARMORS.filter((a) => a.price && (!a.need || has(a.need))).map((a) => ({ ...a, buy: () => { state.armor = a.id; } })),
     ].filter((g) => !has(`own:${g.id}`));
     this.hud.choose({
-      title: 'ミレの店', body: goods.length ? `持っているお金 ${state.gold}` : 'ミレ「ぜんぶ買ってくれたね。ありがとう!」',
+      title: 'ミレの店', body: goods.length || state.charms < RESCUE.max ? `持っているお金 ${state.gold}` : 'ミレ「ぜんぶ買ってくれたね。ありがとう!」',
       options: [
         ...goods.map((g) => ({
           label: `${g.name}  ${g.price}`, note: g.note,
@@ -591,6 +602,17 @@ export class StageScene extends Phaser.Scene {
             this.hud.say([`「${g.name}」を買って、身につけた。\n装備はメニューで替えられる。`], () => this.openShop());
           },
         })),
+        ...(state.charms < RESCUE.max ? [{
+          label: `${charm.name}  ${charm.price}`, note: charm.note,
+          act: () => {
+            if (state.gold < charm.price) { sound.empty(); this.hud.say(['ミレ:お金が足りないみたいだね。魔物を倒すと、よく落とすよ。'], () => this.openShop()); return; }
+            state.gold -= charm.price;
+            state.charms++;
+            save();
+            sound.treasure();
+            this.hud.say([`「${charm.name}」を買った。今は${state.charms}つ持っている。\n倒れそうなとき、ひとりでに鳴って助けてくれる。`], () => this.openShop());
+          },
+        }] : []),
         { label: 'やめる', act: () => {} },
       ],
       cancel: () => {},
@@ -719,7 +741,7 @@ export class StageScene extends Phaser.Scene {
     const xp = Math.round(e.xp * e.bonus);
     this.popText(e.x, e.y - 52, `経験 +${xp}`, false, '#a8e6dd');
     gainXp(xp);
-    if (state.hp < maxHp() && Math.random() < 0.35) this.drops.push({ x: e.x, y: e.y, vy: -240, life: 9000 });
+    if (state.hp < maxHp() && Math.random() < (state.hp <= 2 ? 0.7 : 0.35)) this.drops.push({ x: e.x, y: e.y, vy: -240, life: 9000 });
     this.spill(e.x, e.y, e.gold);
   }
 
@@ -739,6 +761,7 @@ export class StageScene extends Phaser.Scene {
     const { flag, end, next, gold } = this.area.boss!;
     state.respawn = next ? { area: next.area, ...toPx(next.at) } : { area: 'village', x: 38.5 * TILE, y: 15 * TILE };
     state.gold += gold;
+    delete state.losses[flag];
     music.play(this.area.id === 'arena6' ? 'ending' : 'village', 1);
     this.rocks.forEach((r) => r.remove());
     if (flag === 'boss6') { save(); this.time.delayedCall(1800, () => this.farewell()); return; }
@@ -1099,8 +1122,8 @@ export class StageScene extends Phaser.Scene {
   private moveWaves(dt: number) {
     const p = this.player;
     this.waves = this.waves.filter((w) => {
-      w.x += (w.dir * 330 * dt) / 1000;
-      w.left -= (330 * dt) / 1000;
+      w.x += (w.dir * (w.speed ?? 330) * dt) / 1000;
+      w.left -= ((w.speed ?? 330) * dt) / 1000;
       if (Math.abs(w.x - p.x) < 24 && p.feet > w.y - (w.wind ? 58 : 24) && p.feet < w.y + 30 && !this.leaving && p.damage(w.x)) this.afterDamage();
       return w.left > 0 && w.x > TILE && w.x < this.worldW - TILE && !this.wallAt(w.x, w.y - 8) && this.grid.at(w.x, w.y + 8) !== EMPTY;
     });
@@ -1284,7 +1307,7 @@ export class StageScene extends Phaser.Scene {
     if (p.invulnerable > 0 || p.dead) return;
     const me = new Phaser.Geom.Rectangle(p.body.x + 3, p.body.y + 4, p.body.width - 6, p.body.height - 6);
     const hits = Phaser.Geom.Intersects.RectangleToRectangle;
-    const foe = this.enemies.find((e) => (this.silent <= 0 || e.isBoss) && ((e.harmful && hits(me, new Phaser.Geom.Rectangle(e.body.x + 4, e.body.y + 4, e.body.width - 8, e.body.height - 4)))
+    const foe = this.enemies.find((e) => (this.silent <= 0 || e.isBoss) && ((e.harmful && hits(me, new Phaser.Geom.Rectangle(e.body.x + 4, e.body.y + e.headroom, e.body.width - 8, e.body.height - e.headroom)))
       || (e.alive && e.hazards().some((h) => hits(me, h)))));
     if (foe && p.damage(foe.x)) this.afterDamage();
   }
@@ -1293,10 +1316,28 @@ export class StageScene extends Phaser.Scene {
     sound.hurt();
     this.shake(180, 0.006);
     this.freeze(90);
-    if (this.player.dead) this.fallen();
+    if (this.player.dead && !this.rescue()) this.fallen();
+  }
+
+  /** 倒れたとき、ノノの灯かお守りがあれば、その場で立ち上がる */
+  private rescue() {
+    if (this.light) this.light = false;
+    else if (state.charms > 0) { state.charms--; this.hud.toast('鈴のお守りが、砕けて守ってくれた!'); }
+    else return false;
+    if (this.boss && !this.boss.alive) return true;
+    state.hp = Math.min(maxHp(), RESCUE.hearts);
+    save();
+    this.player.invulnerable = RESCUE.invulnerableMs;
+    sound.bell(880, 2.4, 0.5);
+    this.ripple(this.player.x, this.player.feet - 24, 220);
+    return true;
   }
 
   private fallen() {
+    if (this.boss?.awake) {
+      const { flag } = this.area.boss!;
+      state.losses[flag] = (state.losses[flag] ?? 0) + 1;
+    }
     refill();
     this.go(state.respawn, 700);
   }
@@ -1315,7 +1356,7 @@ export class StageScene extends Phaser.Scene {
     if (this.leaving) return;
     state.hp--;
     sound.hurt();
-    if (p.dead) { this.fallen(); return; }
+    if (p.dead && !this.rescue()) { this.fallen(); return; }
     this.leaving = true;
     const cam = this.cameras.main;
     cam.fadeOut(220, 16, 32, 43);

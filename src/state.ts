@@ -22,6 +22,10 @@ export interface GameState {
   time: number;
   defeated: number;
   gold: number;
+  /** 鈴のお守りの数 */
+  charms: number;
+  /** ボスごとの、続けて負けた回数 */
+  losses: Record<string, number>;
   spell: Spell;
   weapon: string;
   armor: string;
@@ -43,6 +47,8 @@ const fresh = (): GameState => ({
   time: 0,
   defeated: 0,
   gold: 0,
+  charms: 0,
+  losses: {},
   spell: 'echo',
   weapon: 'tongue',
   armor: 'cloth',
@@ -57,7 +63,7 @@ function read(): GameState | undefined {
       const base = fresh();
       // 第1章だけを終えた古いデータには、お金の代わりを渡す
       if (s.gold === undefined && s.flags.includes('ch1')) base.gold = 100;
-      return { ...base, ...s, stats: { ...base.stats, ...s.stats } };
+      return { ...base, ...s, stats: { ...base.stats, ...s.stats }, losses: { ...s.losses } };
     }
   } catch { /* 壊れた保存データや、保存できない環境では新しく始める */ }
   return undefined;

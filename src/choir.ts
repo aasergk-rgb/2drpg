@@ -162,7 +162,7 @@ export class Choir extends Boss {
     if (this.mode === 'notes' && this.volley > 0 && this.aims.length && this.timer < 260 * haste) {
       for (const i of this.aims) {
         const s = this.seats[i], a = Math.atan2(target.feet - 24 - s.y, target.x - s.x);
-        this.note(s.x, s.y - 14, Math.cos(a) * 235, Math.sin(a) * 235);
+        this.note(s.x, s.y - 14, Math.cos(a) * 205, Math.sin(a) * 205);
       }
       sound.bell(660, 0.7, 0.2);
       this.aims = [];
@@ -172,11 +172,11 @@ export class Choir extends Boss {
     if (this.mode === 'gather' || this.mode === 'shout') {
       const order: Mode[] = ['notes', 'charge', 'pillars', 'charge'];
       const next = order[this.turn++ % order.length];
-      if (next === 'notes') { this.volley = this.raged ? 4 : 3; this.aim(); this.set('notes', 760 * haste); }
+      if (next === 'notes') { this.volley = this.raged ? 4 : 3; this.aim(); this.set('notes', 880 * haste); }
       if (next === 'charge') { this.set('charge', CHOIR.chargeMs * (this.raged ? 0.88 : 1)); sound.choir(); this.onPhase?.('charge'); }
       if (next === 'pillars') { this.volley = this.raged ? 3 : 2; this.raise(target.x); }
     } else if (this.mode === 'notes') {
-      if (--this.volley > 0) { this.aim(); this.timer = 760 * haste; } else this.set('gather', 700);
+      if (--this.volley > 0) { this.aim(); this.timer = 880 * haste; } else this.set('gather', 700);
     } else if (this.mode === 'pillars') {
       if (--this.volley > 0) this.raise(target.x); else this.set('gather', 700);
     } else if (this.mode === 'charge') {

@@ -104,7 +104,7 @@ export class HudScene extends Phaser.Scene {
     this.goal.setText(this.boss || this.quiet ? '' : `目的:${objective()}`);
     this.level.setText(`Lv ${state.level}`);
     this.spell.setText(has('quake') ? SPELL_NAMES[state.spell][0] : '').setX(32 + maxMp() * 1.7);
-    this.gold.setText(has('ch1') || state.gold ? `${state.gold}` : '');
+    this.gold.setText(has('ch1') || state.gold ? `${state.gold}${state.charms ? `   お守り ${state.charms}` : ''}` : '');
     this.menuButton.setVisible(!this.busy);
     this.hint.setText(!touch && this.prompt_ && !this.busy ? `E ${this.prompt_}` : '');
     this.drawPads(touch && !this.busy);

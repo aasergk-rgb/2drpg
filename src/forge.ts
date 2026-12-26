@@ -30,7 +30,7 @@ export class Forge extends Boss {
 
   get awake() { return this.mode !== 'sleep'; }
   get opened() { return this.mode === 'open'; }
-  get harmful() { return this.alive && this.mode !== 'open' && this.mode !== 'sleep'; }
+  get harmful() { return this.alive && (this.mode === 'fist' || this.mode === 'flame'); }
   wake() { this.setMode('idle', 1000); }
 
   private fistArea() { return new Phaser.Geom.Rectangle(this.aim - 30, this.feet - 46, 60, 46); }
@@ -79,7 +79,7 @@ export class Forge extends Boss {
         if (this.timer <= 0 && !target.dead) {
           const order: Mode[] = this.raged ? ['inhale', 'raise', 'roar', 'raise'] : ['raise', 'roar', 'raise'];
           const next = order[this.turn++ % order.length];
-          this.setMode(next, (next === 'raise' ? 900 : next === 'inhale' ? 950 : 750) * haste);
+          this.setMode(next, (next === 'raise' ? 1000 : next === 'inhale' ? 950 : 750) * haste);
           if (next === 'roar') sound.roar();
         }
         break;
@@ -94,7 +94,7 @@ export class Forge extends Boss {
         break;
       case 'fist':
         // 拳が落ちてから、ひと呼吸おいて波が広がる
-        if (this.timer <= 830 && !this.waved) {
+        if (this.timer <= 720 && !this.waved) {
           this.waved = true;
           this.onWave?.(this.aim, 1);
           this.onWave?.(this.aim, -1);

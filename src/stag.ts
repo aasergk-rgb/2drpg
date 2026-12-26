@@ -20,7 +20,8 @@ export class Stag extends Boss {
     this.body.setGravityY(STAG.gravity);
   }
 
-  get harmful() { return this.alive && this.mode !== 'stun' && this.mode !== 'sleep'; }
+  readonly headroom = 20;
+  get harmful() { return this.alive && (this.mode === 'charge' || this.mode === 'leap'); }
   get awake() { return this.mode !== 'sleep'; }
 
   wake() { this.setMode('idle', 900); }
@@ -71,7 +72,7 @@ export class Stag extends Boss {
         if (this.timer > 0 || !ground || target.dead) break;
         {
           const move = (['aim', 'rear', 'aim', 'crouch'] as const)[this.turn++ % 4];
-          this.setMode(move, { aim: 850, rear: 700, crouch: 560 }[move] * haste);
+          this.setMode(move, { aim: 1000, rear: 820, crouch: 650 }[move] * haste);
           if (move === 'aim') sound.roar();
         }
         break;
@@ -134,7 +135,7 @@ export class Stag extends Boss {
     const down = stun || m === 'sleep' ? 16 : m === 'crouch' ? 14 : m === 'aim' ? 6 : 0;
     const breath = Math.sin(this.clock / 380) * 1.4;
     const run = charge ? Math.sin(this.clock / 46) * 20 : m === 'aim' ? Math.max(0, Math.sin(this.clock / 80)) * 10 : 0;
-    const lift = rear ? Math.min(1, (700 - this.timer) / 300) * 30 : 0;
+    const lift = rear ? Math.min(1, (820 - this.timer) / 300) * 30 : 0;
     const by = -52 + down;
 
     // 脚
