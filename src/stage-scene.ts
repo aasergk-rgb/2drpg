@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ARENA_BELLS, AREAS, type AreaDef, CRACKED, type Rect, type Theme, EMPTY, type EnemyKind, Grid, LEDGE, SOLID, THEMES, THORN, bellPlace, toPx } from './areas';
 import { Archer } from './archer';
 import { Bat } from './bat';
+import { Ambience } from './backdrop';
 import { Bell } from './bell';
 import { Boar } from './boar';
 import { Bug } from './bug';
@@ -13,9 +14,10 @@ import { ARMORS, WEAPONS, weaponOf } from './gear';
 import { Golem } from './golem';
 import { Harpy } from './harpy';
 import type { HudScene } from './hud-scene';
+import { Figure } from './people';
 import { buildCollision, clearBaked, drawBackground, drawCrack, drawTerrain } from './level';
 import { Player } from './player';
-import { Chime, Gate, Item, Mushroom, Rock, drawCart, drawPerson } from './props';
+import { Chime, Gate, Item, Mushroom, Rock, drawCart } from './props';
 import { settings } from './settings';
 import { Skeleton } from './skeleton';
 import { Slime } from './slime';
@@ -27,7 +29,9 @@ import {
 } from './state';
 import * as story from './story';
 import { Sylphe } from './sylphe';
-import { FONT } from './ui';
+import { FONT, icons, spirit, wing } from './ui';
+import { Rig, halo, lightImage, texture } from './paint';
+import { altar, lectern, signboard } from './wares';
 import { Choir } from './choir';
 import { GreatBell } from './great-bell';
 import { Knight } from './knight';
@@ -44,7 +48,7 @@ interface Echo { x: number; y: number; vx: number; vy: number; left: number; bla
 interface Wave { x: number; y: number; dir: number; left: number; wind?: boolean; speed?: number }
 type Catch = { x: number; y: number; ring?: boolean; foe?: Enemy };
 interface Drop { x: number; y: number; vy: number; life: number; coin?: number; vx?: number }
-interface Crack extends Rect { id: string; g: Phaser.GameObjects.Graphics }
+interface Crack extends Rect { id: string; g: Phaser.GameObjects.Image }
 interface Cart { x: number; y: number; dir: 1 | -1; end: number }
 const REGIONS = [
   { prefix: 'village', name: 'カンパネ村' }, { prefix: 'forest', name: 'ざわめきの森' },
@@ -52,7 +56,7 @@ const REGIONS = [
   { prefix: 'city', name: '水底の旧都' }, { prefix: 'tower', name: '大鐘楼' },
 ];
 const SPELL_ORDER: Spell[] = ['echo', 'quake', 'silence'];
-interface Person { npc: story.Npc; x: number; y: number; g: Phaser.GameObjects.Graphics }
+interface Person { npc: story.Npc; x: number; y: number; g: Figure }
 
 export class StageScene extends Phaser.Scene {
   area!: AreaDef;
@@ -97,6 +101,12 @@ export class StageScene extends Phaser.Scene {
   private light = false;
   private waves: Wave[] = [];
   private drops: Drop[] = [];
+  private ambience!: Ambience;
+  private fairy!: Rig;
+  private fairyLight!: Phaser.GameObjects.Image;
+  private altar?: Phaser.GameObjects.Image;
+  private shadows!: Phaser.GameObjects.Graphics;
+  private dropFaces: Phaser.GameObjects.Image[] = [];
   private fx!: Phaser.GameObjects.Graphics;
   private nono!: Phaser.GameObjects.Graphics;
   private nonoAt = { x: 0, y: 0 };
@@ -154,9 +164,7 @@ export class StageScene extends Phaser.Scene {
     // ひびの入った岩は、地形を描いたあとに重ねる。壊れたものは置かない
     this.cracks = area.cracks.filter((c) => !has(c.id)).map((c) => {
       this.grid.fill(c.x0, c.x1, c.y0, c.y1, CRACKED);
-      const g = this.add.graphics().setDepth(11);
-      drawCrack(g, c, theme);
-      return { ...c, g };
+      return { ...c, g: drawCrack(this, c, theme) };
     });
     this.crumbles = area.crumbles.map((c) => {
       this.grid.ledge(c.x0, c.x1, c.row);
@@ -175,11 +183,9 @@ export class StageScene extends Phaser.Scene {
       const a = toPx({ x: r.from, row: r.row }), b = toPx({ x: r.to, row: r.row });
       return [{ x: a.x, y: a.y, dir: 1 as const, end: b.x - 70 }, { x: b.x, y: b.y, dir: -1 as const, end: a.x + 70 }];
     });
-    const g = this.add.graphics().setDepth(12);
     for (const n of area.notes) {
       const p = toPx(n);
-      g.fillStyle(0x16242c).fillRect(p.x - 17, p.y - 26, 34, 26).fillStyle(0x7d5b41).fillRect(p.x - 14, p.y - 20, 28, 18);
-      g.fillStyle(0x16242c).fillRect(p.x - 15, p.y - 33, 30, 11).fillStyle(0xf0e2c4).fillRect(p.x - 13, p.y - 31, 12, 7).fillRect(p.x + 1, p.y - 31, 12, 7);
+      this.add.image(p.x, p.y, texture(this, 'lectern', 48, 52, 3, lectern)).setOrigin(0.5, 49 / 52).setScale(1 / 3).setDepth(12);
     }
     this.makeDarkness();
     // 画面が揺れたとき、エリアの外が見えないようにふちどる
@@ -204,6 +210,7 @@ export class StageScene extends Phaser.Scene {
     }
 
     this.makeParticles();
+    this.ambience = new Ambience(this, this.grid, theme);
     const peaceful = area.id === 'village' && has('olga');
     this.enemies = peaceful || (area.boss && has(area.boss.flag)) ? [] : area.enemies.map((e) => {
       const foe = this.makeEnemy(e.kind, toPx(e));
@@ -234,6 +241,13 @@ export class StageScene extends Phaser.Scene {
     this.fx = this.add.graphics().setDepth(42);
     this.front = this.add.graphics().setDepth(31);
     this.nono = this.add.graphics().setDepth(43);
+    this.fairy = new Rig(this, 'nono', { body: { box: [-15, -15, 15, 15], draw: spirit }, near: { box: [-16, -12, 3, 4], draw: wing } }, [['far', 'near'], 'near', 'body'], 5);
+    this.fairy.root.setDepth(43);
+    this.fairyLight = lightImage(this, 0, 0, 46, 0xffcf66, 0.6, 42);
+    this.altar = undefined;
+    this.shadows = this.add.graphics().setDepth(13);
+    this.dropFaces = [];
+    icons(this);
     this.nonoAt = { x: this.spawn.x - 30, y: this.spawn.y - 60 };
     this.refreshPeople();
     this.playMusic();
@@ -361,7 +375,7 @@ export class StageScene extends Phaser.Scene {
     this.people.forEach((p) => p.g.destroy());
     this.people = list.map((npc) => {
       const p = toPx(npc);
-      return { npc, ...p, g: this.add.graphics(p).setDepth(17) };
+      return { npc, ...p, g: new Figure(this, npc.look, p.x, p.y, 17) };
     });
   }
 
@@ -772,7 +786,6 @@ export class StageScene extends Phaser.Scene {
       // 駆けつけた人は、画面に入る場所に立たせる
       this.people.forEach((k, i) => {
         k.x = Phaser.Math.Clamp(this.player.x + (i ? -130 : 170), 2 * TILE, this.worldW - 2 * TILE);
-        k.g.x = k.x;
         this.mist.explode(12, k.x, k.y - 24);
       });
       this.hud.say(end, () => {
@@ -789,7 +802,6 @@ export class StageScene extends Phaser.Scene {
     this.setPeople(story.TOP_PEOPLE);
     this.people.forEach((k, i) => {
       k.x = Phaser.Math.Clamp(this.player.x + (i ? -130 : 170), 2 * TILE, this.worldW - 2 * TILE);
-      k.g.x = k.x;
     });
     this.registry.set('ending', echo ? 'echo' : 'quiet');
     const leave = () => {
@@ -1407,13 +1419,15 @@ export class StageScene extends Phaser.Scene {
   // --- 見た目 ---
 
   private drawScenery(dt: number) {
+    this.ambience.update(dt, this.cam.x, this.cam.y);
     this.bells.forEach((b) => b.draw(dt));
     this.gates.forEach((g) => g.draw(dt));
     this.chimes.forEach((c) => c.draw(dt));
     this.items.forEach((i) => i.draw(dt));
     this.mushrooms.forEach((m) => m.draw(dt));
-    this.people.forEach((k) => drawPerson(k.g, k.npc.look, this.clock + k.x, this.player.x > k.x ? 1 : -1));
+    this.people.forEach((k) => k.g.draw(k.x, this.clock + k.x, this.player.x > k.x ? 1 : -1));
     this.drawNono(dt);
+    this.drawShadows();
     this.rocks.forEach((r) => r.draw(this.clock, 16 * TILE));
     const g = this.front.clear();
     const { ride } = this.player;
@@ -1489,26 +1503,29 @@ export class StageScene extends Phaser.Scene {
 
   private drawNono(dt: number) {
     const g = this.nono.clear();
+    this.fairy.root.setVisible(false);
+    this.fairyLight.setVisible(false);
+    if (has('sword')) this.altar?.setVisible(false);
     if (this.area.id === 'epilogue') return;
     if (!has('sword')) {
       // 炉のそばに置かれた剣
       if (this.area.id !== 'village') return;
       const x = 12.5 * TILE, y = 15 * TILE;
-      g.fillStyle(0xffd872, 0.14 + Math.sin(this.clock / 300) * 0.06).fillCircle(x, y - 34, 36);
-      g.fillStyle(0x16242c).fillRect(x - 21, y - 14, 42, 14).fillTriangle(x - 6, y - 58, x + 6, y - 58, x, y - 6).fillRect(x - 10, y - 63, 20, 7).fillRect(x - 3, y - 74, 6, 12);
-      g.fillStyle(0x77706c).fillRect(x - 18, y - 11, 36, 11);
-      g.fillStyle(0xf2dd9e).fillTriangle(x - 3.5, y - 56, x + 3.5, y - 56, x, y - 12);
-      g.fillStyle(0xe5ab3d).fillRect(x - 8, y - 61, 16, 3.5);
+      this.altar ??= this.add.image(x, y, texture(this, 'altar', 60, 84, 3, altar)).setOrigin(0.5, 80 / 84).setScale(1 / 3).setDepth(16);
+      halo(g, x, y - 34, 46 + Math.sin(this.clock / 300) * 4, 0xffcf66, 0.32);
       return;
     }
     const p = this.player, k = 1 - Math.exp(-dt / 260);
     this.nonoAt.x += (p.x - p.facing * 34 - this.nonoAt.x) * k;
     this.nonoAt.y += (p.feet - 66 + Math.sin(this.clock / 420) * 7 - this.nonoAt.y) * k;
-    const { x, y } = this.nonoAt, flap = Math.sin(this.clock / 45) * 3;
-    g.fillStyle(0xffe9a8, 0.16).fillCircle(x, y, 19);
-    g.fillStyle(0xfff6d8, 0.6).fillEllipse(x - 6, y - 4 - flap, 9, 5).fillEllipse(x + 6, y - 4 - flap, 9, 5);
-    g.fillStyle(0xffd872).fillCircle(x, y, 6);
-    g.fillStyle(0xffffff).fillCircle(x - 1, y - 1.5, 3);
+    const { x, y } = this.nonoAt, flap = Math.sin(this.clock / 42);
+    this.fairyLight.setVisible(true).setPosition(x, y).setAlpha(0.6 + Math.sin(this.clock / 300) * 0.1);
+    this.fairy.root.setVisible(true).setPosition(x, y).setScale((p.x > x ? 1 : -1) * 1.02, 1.02);
+    this.fairy.put('far', -1, -2, 18 + flap * 26, 0.8, 0.8).put('near', -2.4, -1, -8 + flap * 30).put('body', 0, 0, Math.sin(this.clock / 700) * 5);
+    for (let i = 1; i < 4; i++) {
+      const t = (this.clock / 900 + i / 3) % 1;
+      g.fillStyle(0xffe9a8, (1 - t) * 0.7).fillCircle(x + Math.sin(i * 2.4 + this.clock / 500) * 7, y + 6 + t * 22, 1.6 * (1 - t) + 0.4);
+    }
   }
 
   private drawEffects() {
@@ -1525,8 +1542,8 @@ export class StageScene extends Phaser.Scene {
         g.lineStyle(3, 0xffd872, 0.75 - i * 0.18);
         g.beginPath().arc(b.x - Math.cos(a) * i * 9, b.y - Math.sin(a) * i * 9, 12 + pulse, a - 1.1, a + 1.1).strokePath();
       }
-      g.fillStyle(0xffd872, 0.35).fillCircle(b.x, b.y, 14 + pulse);
-      g.fillStyle(0xfff3cf).fillCircle(b.x, b.y, 7);
+      halo(g, b.x, b.y, 30 + pulse * 2, 0xffb84a, 0.7);
+      g.fillStyle(0xffd872).fillCircle(b.x, b.y, 8.4).fillStyle(0xfffbe8).fillCircle(b.x + Math.cos(a) * 1.6, b.y + Math.sin(a) * 1.6, 5.6);
     }
     for (const s of this.shots) {
       const d = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / d, uy = s.vy / d;
@@ -1563,18 +1580,32 @@ export class StageScene extends Phaser.Scene {
       g.fillStyle(0xd8b79a).fillTriangle(w.x - 21, y, w.x + 21, y, w.x + w.dir * 11, y - h);
       g.fillStyle(0xf6e4cc, 0.7).fillCircle(w.x - w.dir * 22, y - 6, 7).fillCircle(w.x - w.dir * 38, y - 4, 4);
     }
-    for (const d of this.drops) {
-      if (d.life < 2200 && this.clock % 200 < 90) continue;
-      if (d.coin) {
-        const turn = Math.abs(Math.cos(this.clock / 160 + d.x)) * 0.8 + 0.2;
-        g.fillStyle(0x16242c).fillEllipse(d.x, d.y, 17 * turn + 4, 21).fillStyle(0xf3bd4c).fillEllipse(d.x, d.y, 17 * turn, 17).fillStyle(0xfff0c0).fillEllipse(d.x, d.y, 7 * turn, 9);
-        continue;
+    while (this.dropFaces.length < this.drops.length) this.dropFaces.push(this.add.image(0, 0, 'ui-coin').setDepth(42));
+    this.dropFaces.forEach((face, i) => {
+      const d = this.drops[i];
+      face.setVisible(!!d && !(d.life < 2200 && this.clock % 200 < 90));
+      if (!d) return;
+      const turn = d.coin ? Math.abs(Math.cos(this.clock / 160 + d.x)) * 0.8 + 0.2 : 1 + Math.sin(this.clock / 160) * 0.06;
+      face.setTexture(d.coin ? 'ui-coin' : 'ui-heart').setPosition(d.x, d.y).setScale(turn / 3, (d.coin ? 1 : turn) / 3);
+    });
+  }
+
+  /** 足もとの影。床から離れるほど薄く小さくなる */
+  private drawShadows() {
+    const g = this.shadows.clear();
+    const cast = (x: number, feet: number, w: number) => {
+      if (Math.abs(x - this.cam.x - VIEW_W / 2) > VIEW_W / 2 + 60) return;
+      for (let i = 0; i < 6; i++) {
+        const row = Math.floor((feet + 3) / TILE) + i, t = this.grid.at(x, row * TILE + 4);
+        if (t !== SOLID && t !== LEDGE && t !== CRACKED) continue;
+        const k = 1 - Math.max(0, row * TILE - feet) / 200;
+        if (k > 0) for (const [s, a] of [[1, 0.13], [0.78, 0.15], [0.5, 0.16]]) g.fillStyle(0x070a18, a * k).fillEllipse(x, row * TILE + 1.5, w * s * (0.6 + 0.4 * k), 7 * s);
+        return;
       }
-      for (const [r, c] of [[12, 0x16242c], [9, 0xe2574c]]) {
-        g.fillStyle(c).fillCircle(d.x - r * 0.5, d.y - r * 0.25, r * 0.56).fillCircle(d.x + r * 0.5, d.y - r * 0.25, r * 0.56);
-        g.fillTriangle(d.x - r, d.y, d.x + r, d.y, d.x, d.y + r);
-      }
-    }
+    };
+    cast(this.player.x, this.player.feet, 38);
+    this.enemies.forEach((e) => { if (e.alive) cast(e.x, e.feet, e.body.width * 1.25); });
+    this.people.forEach((k) => cast(k.x, k.y, 38));
   }
 
   /** 音が広がる金色の輪 */
@@ -1587,8 +1618,9 @@ export class StageScene extends Phaser.Scene {
 
   private popText(x: number, y: number, value: string, big: boolean, color = big ? '#ffd872' : '#ffffff') {
     const t = this.add.text(x, y, value, {
-      fontFamily: FONT, fontSize: big ? 26 : 18, fontStyle: 'bold', color, stroke: '#16242c', strokeThickness: 5, resolution: RENDER_SCALE,
-    }).setOrigin(0.5).setDepth(50);
+      fontFamily: FONT, fontSize: big ? 28 : 19, color, stroke: '#1a1020', strokeThickness: 4.5, resolution: RENDER_SCALE, padding: { x: 4, y: 3 },
+    }).setOrigin(0.5).setDepth(50).setScale(big ? 1.5 : 1.25);
+    this.tweens.add({ targets: t, scale: 1, duration: 150, ease: 'Back.out' });
     this.tweens.add({ targets: t, y: y - 32, duration: 620, ease: 'Cubic.out' });
     this.tweens.add({ targets: t, alpha: 0, delay: 480, duration: 240, onComplete: () => t.destroy() });
   }
@@ -1597,15 +1629,13 @@ export class StageScene extends Phaser.Scene {
     const touch = this.registry.get('touch') as boolean;
     for (const s of this.area.signs) {
       const p = toPx(s);
-      const text = this.add.text(p.x, p.y - 78, touch ? s.touch : s.key, {
-        fontFamily: FONT, fontSize: 15, fontStyle: 'bold', color: '#3b2b22', align: 'center', lineSpacing: 4, resolution: RENDER_SCALE,
+      const text = this.add.text(p.x, p.y - 79, touch ? s.touch : s.key, {
+        fontFamily: FONT, fontSize: 14.5, color: '#3a2415', align: 'center', lineSpacing: 5, resolution: RENDER_SCALE, padding: { x: 2, y: 2 },
+        shadow: { offsetX: 0, offsetY: 1, color: 'rgba(255,236,196,.65)', blur: 0, fill: true },
       }).setOrigin(0.5).setDepth(13);
-      const w = text.width + 26, h = text.height + 16, y = p.y - 78;
-      const g = this.add.graphics().setDepth(12);
-      g.fillStyle(0x16242c).fillRect(p.x - 5, y, 10, 78);
-      g.fillStyle(0x7d5b41).fillRect(p.x - 3, y, 6, 78);
-      g.fillStyle(0x16242c).fillRoundedRect(p.x - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4, 7);
-      g.fillStyle(0xdcbd88).fillRoundedRect(p.x - w / 2, y - h / 2, w, h, 5);
+      const w = Math.ceil(text.width / 8) * 8 + 24, h = Math.ceil(text.height / 6) * 6 + 12;
+      const key = texture(this, `sign${w}x${h}`, w + 24, h / 2 + 100, 2, (c) => { c.translate(w / 2 + 12, h / 2 + 12); signboard(c, w, h); });
+      this.add.image(p.x, p.y - 78 - h / 2 - 12, key).setOrigin(0.5, 0).setScale(0.5).setDepth(12);
     }
   }
 

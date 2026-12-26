@@ -138,7 +138,7 @@ const village: AreaDef = {
   gates: [{ id: 'fog:sword', x: 40, top: 0, bottom: 14, fog: true }, { id: 'fog:olga', x: 86, top: 0, bottom: 14, fog: true }],
   signs: [
     { x: 22, row: 15, key: '← → で移動\nE で調べる・話す', touch: '◀ ▶ で移動\n「調」で調べる・話す' },
-    { x: 48, row: 15, key: 'J で剣を振る\n続けて押すと3連撃', touch: '「剣」で攻撃\n続けて押すと3連撃' },
+    { x: 48, row: 15, key: 'J で剣を振る\n続けて押すと3連撃', touch: '剣のボタンで攻撃\n続けて押すと3連撃' },
     { x: 16, row: 15, key: '西:沈んだ鉱山', touch: '西:沈んだ鉱山' },
     { x: 84, row: 15, key: '東:ざわめきの森', touch: '東:ざわめきの森' },
   ],
@@ -181,7 +181,7 @@ const forest1: AreaDef = {
   items: [{ id: 'heart:f1', x: 51, row: 10 }, { id: 'voice:f1a', x: 87, row: 7 }, { id: 'voice:f1b', x: 133, row: 8 }],
   mushrooms: [{ x: 46, row: 17 }],
   signs: [
-    { x: 15, row: 17, key: 'Space でジャンプ\n長く押すと高く跳ぶ', touch: '「跳」でジャンプ\n長く押すと高く跳ぶ' },
+    { x: 15, row: 17, key: 'Space でジャンプ\n長く押すと高く跳ぶ', touch: '上向きのボタンでジャンプ\n長く押すと高く跳ぶ' },
     { x: 43, row: 17, key: 'きのこに乗ると\n大きく跳ねる', touch: 'きのこに乗ると\n大きく跳ねる' },
   ],
   triggers: [
@@ -399,7 +399,7 @@ const mine2: AreaDef = {
   cracks: [{ id: 'crack:m2a', x0: 138, x1: 140, y0: 20, y1: 21 }, { id: 'crack:m2b', x0: 123, x1: 125, y0: 22, y1: 27 }],
   rails: [{ from: 13, to: 118, row: 20 }],
   rocks: [{ x: 148, row: 22 }, { x: 161, row: 22 }, { x: 166, row: 22 }],
-  signs: [{ x: 10, row: 20, key: 'トロッコは止まらない\n穴は Space で跳べ', touch: 'トロッコは止まらない\n穴は「跳」で跳べ' }],
+  signs: [{ x: 10, row: 20, key: 'トロッコは止まらない\n穴は Space で跳べ', touch: 'トロッコは止まらない\n穴は上向きのボタンで跳べ' }],
   notes: [{ x: 130, row: 20, label: '採掘記録を読む', lines: story.NOTES.m2 }],
   triggers: [
     { flag: 'hint:golem', from: 128, to: 132, lines: HINTS.golem },

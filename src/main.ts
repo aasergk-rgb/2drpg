@@ -5,8 +5,9 @@ import { HudScene } from './hud-scene';
 import { sound } from './sound';
 import { StageScene } from './stage-scene';
 import { TitleScene } from './title-scene';
+import { loadFont } from './ui';
 
-const game = new Phaser.Game({
+const start = () => new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   backgroundColor: '#10202b',
@@ -27,8 +28,13 @@ const game = new Phaser.Game({
 
 for (const type of ['keydown', 'pointerdown', 'touchend']) window.addEventListener(type, () => sound.unlock(), true);
 
-// 開発中だけ、ブラウザのコンソールや自動テストから状態を見られるようにする
-if (import.meta.env.DEV) Object.assign(window, { game });
 
 // 別ページに埋め込まれていても、クリックすればキー操作を受け取れるようにする
 window.addEventListener('pointerdown', () => window.focus(), true);
+
+// 書体を読んでから始める。文字の大きさが途中で変わらないようにするため
+void loadFont().then(() => {
+  const game = start();
+  // 開発中だけ、ブラウザのコンソールや自動テストから状態を見られるようにする
+  if (import.meta.env.DEV) Object.assign(window, { game });
+});

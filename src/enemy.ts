@@ -1,3 +1,4 @@
+import { type Rig, dim, lit } from './paint';
 import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { ELITE } from './config';
@@ -25,6 +26,8 @@ export abstract class Enemy {
   protected flash = 0;
   protected clock = Math.random() * 1000;
   protected timer = 400;
+  /** 部品で組んだ体。なければ g に直接描く */
+  protected rig?: Rig;
   protected squash = 1;
   private showHp = 0;
 
@@ -78,6 +81,7 @@ export abstract class Enemy {
     this.body.setVelocity(0, 0);
     this.body.enable = false;
     this.g.clear();
+    this.rig?.root.setVisible(false);
   }
 
   update(dt: number, target: Target) {
@@ -96,15 +100,19 @@ export abstract class Enemy {
     if (!this.alive) return;
     this.g.clear();
     this.paint();
+    if (this.rig) {
+      this.rig.root.setPosition(this.g.x, this.g.y).setScale(this.g.scaleX, this.g.scaleY);
+      this.rig.flash(this.flash > 0);
+    }
     if (this.bonus > 1) {
       const p = Math.sin(this.clock / 190);
       this.g.lineStyle(2.5, 0xffd872, 0.5 + p * 0.25).strokeEllipse(0, -this.h / 2, this.w + 26 + p * 3, this.h + 22 + p * 3);
     }
     if (this.showHp > 0 && !this.isBoss) {
       const y = -this.h - 26;
-      this.g.fillStyle(INK).fillRect(-19, y, 38, 6);
-      const w = 36 * Math.max(0, this.hp / this.maxHp);
-      this.g.fillStyle(0xe06a54).fillRect(this.g.scaleX > 0 ? -18 : 18 - w, y + 1, w, 4);
+      this.g.fillStyle(0xc9984a).fillRoundedRect(-20.5, y - 1.5, 41, 7.4, 3).fillStyle(0x161020).fillRoundedRect(-19.4, y - 0.4, 38.8, 5.2, 2);
+      const w = 37 * Math.max(0, this.hp / this.maxHp), x = this.g.scaleX > 0 ? -18.5 : 18.5 - w;
+      this.g.fillStyle(0xd2323a).fillRect(x, y + 0.4, w, 3.8).fillStyle(0xff9a86).fillRect(x, y + 0.4, w, 1.2);
     }
   }
 
@@ -115,15 +123,19 @@ export abstract class Enemy {
   protected abstract paint(): void;
 
   protected limb(x1: number, y1: number, x2: number, y2: number, w: number, color: number) {
-    for (const [width, c] of [[w + 3.5, INK], [w, color]] as const) {
-      this.g.lineStyle(width, c).lineBetween(x1, y1, x2, y2);
-      this.g.fillStyle(c).fillCircle(x1, y1, width / 2).fillCircle(x2, y2, width / 2);
+    const flat = color === 0xffffff, d = Math.hypot(x2 - x1, y2 - y1) || 1, nx = (y2 - y1) / d, k = nx >= 0 ? 1 : -1;
+    const ox = (nx * k * w) / 4, oy = (-(x2 - x1) / d) * k * (w / 4);
+    for (const [width, c, m] of [[w + 2.6, dim(color, 0.72), 0], [w, color, 0], [w * 0.42, dim(color, 0.3), -1], [w * 0.28, lit(color, 0.36), 1]] as const) {
+      if (flat && m) break;
+      this.g.lineStyle(width, c).lineBetween(x1 - ox * m, y1 - oy * m, x2 - ox * m, y2 - oy * m);
+      if (!m) this.g.fillStyle(c).fillCircle(x1, y1, width / 2).fillCircle(x2, y2, width / 2);
     }
   }
-  /** 輪郭つきの楕円 */
+  /** 陰影のついた楕円 */
   protected blob(x: number, y: number, w: number, h: number, color: number) {
-    this.g.fillStyle(INK).fillEllipse(x, y, w + 4.5, h + 4.5);
-    this.g.fillStyle(color).fillEllipse(x, y, w, h);
+    this.g.fillStyle(dim(color, 0.72)).fillEllipse(x, y, w + 3.2, h + 3.2).fillStyle(dim(color, 0.3)).fillEllipse(x, y, w, h);
+    this.g.fillStyle(color).fillEllipse(x - w * 0.035, y - h * 0.06, w * 0.92, h * 0.86);
+    if (color !== 0xffffff) this.g.fillStyle(lit(color, 0.3), 0.55).fillEllipse(x - w * 0.12, y - h * 0.2, w * 0.6, h * 0.42);
   }
 }
 

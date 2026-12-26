@@ -1,8 +1,10 @@
 import type Phaser from 'phaser';
 import type { Grid } from './areas';
 import { BOAR } from './config';
-import { type Blow, Enemy, INK, type Target } from './enemy';
+import { BOAR_ART } from './beasts';
+import { type Blow, Enemy, type Target } from './enemy';
 import { hasFloor } from './level';
+import { Rig, halo, star } from './paint';
 import { sound } from './sound';
 
 /** 地面をかいてから突進する。壁にぶつかると目を回す */
@@ -13,6 +15,8 @@ export class Boar extends Enemy {
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, BOAR.width, BOAR.height, BOAR.hp);
+    this.rig = new Rig(scene, 'boar', BOAR_ART, [['l1', 'legB'], ['l3', 'legB'], 'tail', 'torso', ['l0', 'leg'], ['l2', 'leg'], 'head'], 3.2);
+    this.rig.root.setDepth(20);
     this.body.setGravityY(BOAR.gravity).setMaxVelocityY(700);
   }
 
@@ -64,28 +68,24 @@ export class Boar extends Enemy {
   }
 
   protected paint() {
-    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1);
-    const white = this.flash > 0, dizzy = this.mode === 'dizzy', angry = this.mode === 'telegraph' || this.mode === 'charge';
-    const fur = white ? 0xffffff : angry ? 0xa65b45 : 0x8a6248, dark = white ? 0xffffff : 0x62432f;
-    const speed = this.mode === 'charge' ? 42 : this.mode === 'telegraph' ? 60 : 120;
-    const step = dizzy ? 0 : Math.sin(this.clock / speed) * (this.mode === 'charge' ? 9 : 4);
-    const low = angry ? 3 : 0;
-    for (const [x, d] of [[-15, 1], [-7, -1], [9, -1], [16, 1]]) this.limb(x, -11, x + step * d, -3, 5, dark);
-    this.blob(-2, -20 + low / 2, 50, 29, fur);
-    // たてがみ
-    g.fillStyle(dark);
-    for (let i = 0; i < 5; i++) g.fillTriangle(-20 + i * 8, -31, -10 + i * 8, -31, -18 + i * 8, -40 + (i === 0 ? 3 : 0));
-    this.blob(20, -19 + low, 25, 22, fur);
-    this.blob(31, -15 + low, 11, 11, white ? 0xffffff : 0xc98f75);
-    g.fillStyle(INK).fillTriangle(25, -10 + low, 34, -10 + low, 36, -27 + low);
-    g.fillStyle(0xf5ead0).fillTriangle(27, -11 + low, 32, -11 + low, 35, -24 + low);
-    if (dizzy) {
-      g.lineStyle(2, INK).lineBetween(18, -25, 24, -20).lineBetween(18, -20, 24, -25);
-      for (let i = 0; i < 3; i++) {
-        const a = this.clock / 180 + i * 2.1;
-        g.fillStyle(0xffd872).fillCircle(18 + Math.cos(a) * 17, -43 + Math.sin(a) * 5, 3);
-      }
-    } else g.fillStyle(angry ? 0xffe08a : INK).fillCircle(21, -23 + low, 2.6);
-    if (this.mode === 'telegraph') g.fillStyle(0xe6ddc8, 0.6).fillCircle(-24 - (this.clock % 200) / 14, -5, 5).fillCircle(39, -14, 3 + (this.clock % 200) / 70);
+    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1), r = this.rig!;
+    const dizzy = this.mode === 'dizzy', charge = this.mode === 'charge', angry = this.mode === 'telegraph' || charge;
+    const beat = this.clock / (charge ? 42 : this.mode === 'telegraph' ? 60 : 120), step = dizzy ? 0 : Math.sin(beat);
+    const low = angry ? 3 : 0, bob = charge ? Math.abs(Math.cos(beat)) * 3 : dizzy ? 0 : Math.abs(step) * 0.8;
+    // 突進では前後の脚をそろえて駆け、合図では前脚で地面をかく
+    const swing = charge ? [1, 0.7, -1, -0.7].map((k) => k * step * 42) : this.mode === 'telegraph' ? [0, 0, Math.max(0, step) * -46, 0] : [1, -1, -1, 1].map((k) => k * step * 20);
+    ([['l0', -14], ['l1', -8], ['l2', 12], ['l3', 17]] as const).forEach(([slot, x], i) => r.put(slot, x, -11 - bob * 0.5, swing[i]));
+    r.frame('torso', angry ? 'torsoRage' : 'torso').put('torso', -2, -19 - bob + low * 0.4, charge ? step * 4 : low);
+    r.put('tail', -25, -22 - bob, Math.sin(this.clock / 160) * 16);
+    r.frame('head', dizzy ? 'dizzy' : angry ? 'headRage' : 'head').put('head', 20, -19 - bob + low, (angry ? 12 : 0) + (charge ? step * 5 : Math.sin(this.clock / 480) * 2) + (dizzy ? Math.sin(this.clock / 130) * 9 : 0));
+    if (dizzy) for (let i = 0; i < 3; i++) {
+      const a = this.clock / 180 + i * 2.1;
+      star(g, 18 + Math.cos(a) * 18, -46 + Math.sin(a) * 5, 4.4);
+    }
+    if (this.mode === 'telegraph') {
+      const t = (this.clock % 260) / 260;
+      halo(g, 44 + t * 16, -14 + t * 3, 5 + t * 8, 0xf2e8da, (1 - t) * 0.8);
+      halo(g, -20 - t * 18, -5 - t * 5, 6 + t * 6, 0xd8c8a8, (1 - t) * 0.8);
+    }
   }
 }

@@ -1,7 +1,9 @@
 import type Phaser from 'phaser';
 import type { Grid } from './areas';
 import { BAT } from './config';
-import { type Blow, Enemy, INK, type Target } from './enemy';
+import { BAT_ART } from './beasts';
+import { type Blow, Enemy, type Target } from './enemy';
+import { Rig } from './paint';
 import { sound } from './sound';
 
 /** 空中に留まり、合図のあとに弧を描いて急降下する */
@@ -12,6 +14,8 @@ export class Bat extends Enemy {
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, BAT.width, BAT.height, BAT.hp);
+    this.rig = new Rig(scene, 'bat', BAT_ART, [['far', 'wing'], ['near', 'wing'], 'body'], 3.4);
+    this.rig.root.setDepth(20);
     this.timer = 300 + Math.random() * 500;
   }
 
@@ -61,23 +65,12 @@ export class Bat extends Enemy {
   }
 
   protected paint() {
-    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1);
-    const white = this.flash > 0, angry = this.mode === 'telegraph' || this.mode === 'dive';
-    const body = white ? 0xffffff : angry ? 0x9a6d95 : 0x5f6d8c;
-    const wing = white ? 0xffffff : angry ? 0x7a4f7c : 0x465273;
-    const flap = Math.sin(this.clock / (angry ? 38 : 70)) * 13;
-    for (const side of [-1, 1]) {
-      const pts = (k: number) => [
-        { x: side * 5, y: -17 - k }, { x: side * (21 + k), y: -21 - flap - k }, { x: side * (33 + k * 1.4), y: -10 - flap * 1.2 },
-        { x: side * 22, y: -8 - flap * 0.4 + k }, { x: side * 14, y: -4 + k }, { x: side * 5, y: -8 + k },
-      ];
-      g.fillStyle(INK).fillPoints(pts(2.4), true);
-      g.fillStyle(wing).fillPoints(pts(0), true);
-    }
-    g.fillStyle(INK).fillTriangle(-9, -18, -6, -31, 0, -20).fillTriangle(0, -20, 7, -31, 10, -18);
-    this.blob(0, -12, 20, 19, body);
-    g.fillStyle(angry ? 0xffd05a : 0xf4f0dc).fillCircle(2, -14, 3).fillCircle(8, -14, 3);
-    g.fillStyle(INK).fillCircle(3, -14, 1.4).fillCircle(9, -14, 1.4);
-    g.fillStyle(0xffffff).fillTriangle(2, -7, 5, -7, 3.5, -3).fillTriangle(6, -7, 9, -7, 7.5, -3);
+    const angry = this.mode === 'telegraph' || this.mode === 'dive', dive = this.mode === 'dive';
+    this.g.setPosition(this.x, this.feet).setScale(this.facing, 1);
+    const beat = this.clock / (angry ? 42 : 78), flap = dive ? -0.35 + Math.sin(beat) * 0.25 : Math.sin(beat), y = -13 + (dive ? 0 : -Math.sin(beat - 0.6) * 2.4);
+    const r = this.rig!, wing = angry ? 'wingRage' : 'wing', fold = 0.86 + Math.cos(beat) * 0.12;
+    r.frame('near', wing).frame('far', wing);
+    r.put('near', 4, y - 2, flap * 34 - 6, fold, 1).put('far', -4, y - 2, -flap * 34 + 6, -fold, 1);
+    r.frame('body', angry ? 'rage' : 'body').put('body', 0, y, dive ? 16 : Math.sin(this.clock / 500) * 4);
   }
 }

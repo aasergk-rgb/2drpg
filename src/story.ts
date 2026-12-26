@@ -340,14 +340,20 @@ export const FINALE: Lines = [
   'ノノ:(でも、あれは……泣いてた)',
 ];
 
-export interface Look { hair: number; cloth: number; accent: number; robe?: boolean; small?: boolean; hood?: boolean; beard?: boolean }
+export interface Look { hair: number; cloth: number; accent: number; robe?: boolean; small?: boolean; hood?: boolean; beard?: boolean; /** 鐘守の長 */ keeper?: boolean }
 export interface Npc { name: string; x: number; row: number; look: Look; shop?: boolean; lines: () => Lines }
 
-const OLGA_LOOK: Look = { hair: 0xd9dde0, cloth: 0x4a5488, accent: 0xe5c468, robe: true };
+const OLGA_LOOK: Look = { hair: 0xd9dde0, cloth: 0x4a5488, accent: 0xe5c468, robe: true, keeper: true };
 const GARUDO_LOOK: Look = { hair: 0xc9c4ba, cloth: 0x6d5038, accent: 0xc99746, beard: true };
 const MIRE_LOOK: Look = { hair: 0x9c5a3c, cloth: 0x8a5a86, accent: 0xe0a94f, hood: true };
 const HANNA_LOOK: Look = { hair: 0x6b4a35, cloth: 0xb5614c, accent: 0xf0e2c4, robe: true };
 const PINO_LOOK: Look = { hair: 0xd8a048, cloth: 0x5c8fb0, accent: 0xf0e2c4, small: true };
+/** 会話の窓に出す顔のもと */
+export const LOOKS: Record<string, Look> = {
+  オルガ: OLGA_LOOK, ガルド: GARUDO_LOOK, ミレ: MIRE_LOOK, ハンナ: HANNA_LOOK, ピノ: PINO_LOOK,
+  グスタ: { hair: 0xb8b0a4, cloth: 0x6b6f58, accent: 0xc99746 }, リュカ: { hair: 0xc9d6d0, cloth: 0x4f8f88, accent: 0xd9704a, small: true },
+  ノーナ: { hair: 0xffd872, cloth: 0xfff3cf, accent: 0xf3bd4c, robe: true, small: true },
+};
 const still = (name: string, x: number, row: number, look: Look): Npc => ({ name, x, row, look, lines: () => [] });
 /** 大鐘を倒したあとの頂 */
 export const TOP_PEOPLE: Npc[] = [still('オルガ', 21, 16, OLGA_LOOK), still('ガルド', 14, 16, GARUDO_LOOK)];

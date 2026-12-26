@@ -2,10 +2,11 @@ import Phaser from 'phaser';
 import { AIR_SWING, BOOTS, CART, CHAIN, COMBO, ECHO, PLAYER, QUAKE, SILENCE, SWIM, type Swing } from './config';
 import type { Action, Controls } from './controls';
 import { armorOf } from './gear';
+import { LEN, SCARF, heroRig } from './hero';
+import { type Rig, dim, knee, lit } from './paint';
 import { sound } from './sound';
 import { has, maxMp, state } from './state';
 
-const INK = 0x16242c;
 const approach = (v: number, to: number, step: number) =>
   v < to ? Math.min(v + step, to) : Math.max(v - step, to);
 
@@ -40,7 +41,10 @@ export class Player {
   onGrab?: () => void;
 
   private airJumps = 0;
-  private g: Phaser.GameObjects.Graphics;
+  private rig!: Rig;
+  private worn = '';
+  private cape!: Phaser.GameObjects.Graphics;
+  private trail!: Phaser.GameObjects.Graphics;
   private attack?: Attack;
   private quake?: 'wind' | 'dive' | 'recover';
   private quakeTime = 0;
@@ -59,11 +63,11 @@ export class Player {
   private squash = 1;
   private scarf: { x: number; y: number }[] = [];
 
-  constructor(scene: Phaser.Scene, x: number, y: number) {
+  constructor(private scene: Phaser.Scene, x: number, y: number) {
     this.box = scene.add.zone(x, y - PLAYER.height / 2, PLAYER.width, PLAYER.height);
     scene.physics.add.existing(this.box);
     this.body = this.box.body as Phaser.Physics.Arcade.Body;
-    this.g = scene.add.graphics().setDepth(30);
+    this.wear();
   }
 
   get x() { return this.box.x; }
@@ -357,88 +361,84 @@ export class Player {
 
   // --- 描画。足元を原点、右向きを正として描き、向きは反転で表す ---
 
+  /** 今の剣・服・靴に合わせて、体の部品をそろえる */
+  private wear() {
+    const key = [state.weapon, state.armor, has('boots')].join();
+    if (key === this.worn) return;
+    this.worn = key;
+    this.rig?.destroy();
+    this.rig = heroRig(this.scene, state.weapon, state.armor, has('boots'));
+    this.rig.root.setDepth(30);
+    this.cape = this.rig.layer('upperB');
+    this.trail = this.rig.layer().setBlendMode(Phaser.BlendModes.ADD);
+  }
+
+  /** 題名の画面で、立ち姿だけを見せる */
+  idle(dt: number, size = 1) {
+    this.clock += dt;
+    this.draw();
+    this.rig.root.setScale(size);
+  }
+
   draw() {
-    const g = this.g.clear();
-    g.setPosition(this.x, this.feet);
-    g.setScale(this.facing * (2 - this.squash), this.squash);
-    g.setAlpha(this.invulnerable > 0 && Math.floor(this.clock / 70) % 2 ? 0.35 : 1);
+    this.wear();
+    const { rig } = this;
+    rig.root.setPosition(this.x, this.feet).setScale(this.facing * (2 - this.squash), this.squash);
+    rig.root.setAlpha(this.invulnerable > 0 && Math.floor(this.clock / 70) % 2 ? 0.45 : 1);
+    rig.flash(this.hurt > 0 && this.invulnerable > 0 && Math.floor(this.clock / 50) % 3 === 0);
 
     const vx = Math.abs(this.body.velocity.x);
     const running = this.grounded && vx > 30 && !this.attack && !this.ride;
-    const swing = Math.sin(this.runPhase * Math.PI);
-    const bob = running ? Math.abs(Math.cos(this.runPhase * Math.PI)) * 3 : Math.sin(this.clock / 420) * 0.8;
-    const lean = this.hurt > 0 ? -7 : this.attack ? 6 : running ? 5 : 0;
-    const hip = -17 - bob;
-    const neck = hip - 15;
+    const cycle = this.runPhase * Math.PI;
+    const swing = Math.sin(cycle);
+    const breath = Math.sin(this.clock / 420);
+    const bob = running ? Math.abs(Math.cos(cycle)) * 2.6 - 0.8 : breath * 0.5;
+    const lean = this.hurt > 0 ? -7 : this.attack ? 6 : running ? 5.5 : this.grounded ? 0.6 : 3;
+    const crouch = this.attack && this.grounded ? 2.4 : 0;
+    const hip = -(running || this.attack || !this.grounded ? 17.6 : 18.9) - bob + crouch, neck = hip - 14.6;
 
-    this.drawScarf(g, lean, neck);
-
-    // 脚
-    let back = { x: -4, y: 0 }, front = { x: 5, y: 0 };
+    // 脚。足先の位置を決めて、ひざの曲がりを求める
+    let back = { x: -4.2, y: 0, a: 0 }, front = { x: 2.6, y: 0, a: 0 };
     if (!this.grounded) {
       const up = this.body.velocity.y < 0;
-      back = { x: -9, y: up ? -1 : -6 };
-      front = { x: 7, y: up ? -8 : -3 };
+      back = { x: -9, y: up ? -2 : -6, a: up ? 42 : 24 };
+      front = { x: up ? 6 : 7, y: up ? -9 : -3, a: up ? 16 : -8 };
     } else if (running) {
-      back = { x: -swing * 13, y: -Math.max(0, Math.cos(this.runPhase * Math.PI)) * 7 };
-      front = { x: swing * 13, y: -Math.max(0, -Math.cos(this.runPhase * Math.PI)) * 7 };
+      const c = Math.cos(cycle);
+      back = { x: -swing * 12.5, y: -Math.max(0, c) * 8.5, a: Math.max(0, c) * 48 };
+      front = { x: swing * 12.5, y: -Math.max(0, -c) * 8.5, a: Math.max(0, -c) * 48 };
     } else if (this.attack) {
-      back = { x: -11, y: 0 };
-      front = { x: 13, y: 0 };
+      back = { x: -11, y: 0, a: 12 };
+      front = { x: 11, y: 0, a: 0 };
     }
-    this.limb(g, -2, hip, back.x, back.y - 3, 6, 0x4a3b3a);
-    this.limb(g, 2, hip, front.x, front.y - 3, 6, 0x5d4a45);
-    for (const f of [back, front]) {
-      g.fillStyle(INK).fillEllipse(f.x + 2, f.y - 3, 14, 9);
-      g.fillStyle(has('boots') ? 0x5fb8b0 : 0x8a5a3a).fillEllipse(f.x + 2, f.y - 3, 10.5, 6);
-      if (has('boots')) g.fillStyle(0xffd872).fillTriangle(f.x - 3, f.y - 5, f.x - 10, f.y - 10, f.x - 4, f.y - 1);
-    }
+    const leg = (thigh: string, shin: string, hx: number, f: typeof back) => {
+      const fx = f.x, fy = f.y - 3.4, k = knee(hx, hip, fx, fy, LEN.thigh, LEN.shin, 1);
+      rig.bone(thigh, hx, hip, k.x, k.y, LEN.thigh).bone(shin, k.x, k.y, fx, fy, LEN.shin);
+    };
+    leg('thighB', 'shinB', -1.6, back);
+    leg('thigh', 'shin', 1.8, front);
+    rig.put('torso', 0, hip, Phaser.Math.RadToDeg(Math.atan2(lean, 14.6)), 1, 1 + breath * 0.012);
 
+    const nod = this.hurt > 0 ? -12 : running ? 3 : this.attack ? 4 : breath * 0.8;
+    const hx = lean * 1.2 + 0.6, hy = neck - 8.6;
+    rig.put('back', hx, hy, nod - (running ? 4 + swing * 3 : 0)).put('head', hx, hy, nod).put('wrap', lean * 0.94, neck + 0.6, lean * 1.5);
+    rig.frame('head', this.hurt > 0 ? 'hurt' : this.clock % 3200 < 110 ? 'shut' : 'head');
+    this.drawScarf(lean, neck);
+
+    // 腕と剣
     const pose = this.swordPose(running, swing);
-    const shoulder = { x: lean, y: neck + 4 };
-    const rad = Phaser.Math.DegToRad(pose.angle);
+    const arm = (upper: string, fore: string, sx: number, sy: number, tx: number, ty: number) => {
+      const e = knee(sx, sy, tx, ty, LEN.upper, LEN.fore, -1);
+      rig.bone(upper, sx, sy, e.x, e.y, LEN.upper).bone(fore, e.x, e.y, tx, ty, LEN.fore);
+    };
+    const free = running ? { x: lean - 2 + swing * 10, y: neck + 13.5 - Math.abs(swing) * 2 }
+      : this.attack ? { x: lean - 11, y: neck + 9 } : !this.grounded ? { x: lean - 11, y: neck + 5 } : { x: lean - 5.5, y: neck + 16.6 };
+    arm('upperB', 'foreB', lean - 3.6, neck + 3.6, free.x, free.y);
+    const shoulder = { x: lean - 1, y: neck + 4 }, rad = Phaser.Math.DegToRad(pose.angle);
     const hand = { x: shoulder.x + Math.cos(rad) * pose.arm, y: shoulder.y + Math.sin(rad) * pose.arm };
-
-    // 奥の腕、胴、鋳物師の前掛け
-    this.limb(g, lean - 3, neck + 5, lean - 7 + (running ? swing * 8 : 0), neck + 15, 5, 0x2f7f80);
-    const torso = (grow: number) => [
-      { x: lean - 7 - grow, y: neck - grow }, { x: lean + 7 + grow, y: neck - grow },
-      { x: 8 + grow, y: hip + 5 + grow }, { x: -8 - grow, y: hip + 5 + grow },
-    ];
-    g.fillStyle(INK).fillPoints(torso(2), true);
-    g.fillStyle(0x3fa09a).fillPoints(torso(0), true);
-    g.fillStyle(0xc99a5b).fillPoints([
-      { x: lean, y: neck + 4 }, { x: lean + 6, y: neck + 4 }, { x: 8, y: hip + 5 }, { x: 0, y: hip + 5 },
-    ], true);
-    g.fillStyle(0x4a3b3a).fillRect(-8, hip - 1, 16, 3);
-
-    // 頭
-    const hx = lean * 1.25 + 1, hy = neck - 9;
-    g.fillStyle(INK).fillCircle(hx, hy, 11.5);
-    g.fillStyle(0xf3c9a0).fillCircle(hx, hy, 9.5);
-    g.fillStyle(0x7a4630).fillPoints([
-      { x: hx + 9, y: hy - 4 }, { x: hx + 3, y: hy - 3 }, { x: hx - 1, y: hy - 1 }, { x: hx - 3, y: hy + 6 },
-      { x: hx - 9, y: hy + 6 }, { x: hx - 13, y: hy }, { x: hx - 10, y: hy - 7 }, { x: hx - 8, y: hy - 13 },
-      { x: hx - 1, y: hy - 12 }, { x: hx + 5, y: hy - 13 }, { x: hx + 9, y: hy - 9 },
-    ], true);
-    if (this.hurt > 0) g.lineStyle(2, INK).lineBetween(hx + 3, hy - 1, hx + 7, hy + 2).lineBetween(hx + 3, hy + 2, hx + 7, hy - 1);
-    else g.fillStyle(INK).fillEllipse(hx + 5, hy + 1, 3, this.clock % 3200 < 110 ? 1 : 5);
-    // 首に巻いた部分
-    g.fillStyle(INK).fillEllipse(lean, neck, 18, 9);
-    g.fillStyle(0xd9503f).fillEllipse(lean, neck, 14.5, 6);
-
-    this.drawTrail(g, shoulder);
-    if (has('sword')) this.drawSword(g, hand, pose.blade);
-    this.limb(g, shoulder.x, shoulder.y, hand.x, hand.y, 5, 0x4fb5ac);
-    g.fillStyle(INK).fillCircle(hand.x, hand.y, 4.6);
-    g.fillStyle(0xf3c9a0).fillCircle(hand.x, hand.y, 3);
-  }
-
-  private limb(g: Phaser.GameObjects.Graphics, x1: number, y1: number, x2: number, y2: number, w: number, color: number) {
-    for (const [width, c] of [[w + 3.5, INK], [w, color]] as const) {
-      g.lineStyle(width, c).lineBetween(x1, y1, x2, y2);
-      g.fillStyle(c).fillCircle(x1, y1, width / 2).fillCircle(x2, y2, width / 2);
-    }
+    arm('upper', 'fore', shoulder.x, shoulder.y, hand.x, hand.y);
+    rig.show('sword', has('sword')).put('sword', hand.x, hand.y, pose.blade);
+    this.drawTrail(shoulder);
   }
 
   private swordPose(running: boolean, swing: number) {
@@ -461,68 +461,67 @@ export class Player {
     return w.from + (w.to - w.from) * ease + pull;
   }
 
-  private drawSword(g: Phaser.GameObjects.Graphics, hand: { x: number; y: number }, deg: number) {
-    const r = Phaser.Math.DegToRad(deg);
-    const c = Math.cos(r), s = Math.sin(r);
-    const p = (along: number, side: number) => ({ x: hand.x + c * along - s * side, y: hand.y + s * along + c * side });
-    const blade = (w: number, tip: number) => [p(5, -w), p(tip - 7, -w), p(tip, 0), p(tip - 7, w), p(5, w)];
-    g.fillStyle(INK).fillPoints(blade(5, 46), true);
-    g.fillStyle(0xf2dd9e).fillPoints(blade(3, 43), true);
-    g.fillStyle(0xd3a544).fillPoints([p(5, 0), p(43, 0), p(36, 3), p(5, 3)], true);
-    // 鍔は小さな鐘の形
-    g.fillStyle(INK).fillPoints([p(1, -9), p(8, -6), p(8, 6), p(1, 9)], true);
-    g.fillStyle(0xe5ab3d).fillPoints([p(2.5, -7), p(6.5, -4.5), p(6.5, 4.5), p(2.5, 7)], true);
-  }
-
-  private drawTrail(g: Phaser.GameObjects.Graphics, c: { x: number; y: number }) {
-    const a = this.attack;
+  /** 剣の軌跡。光を重ねて、刃先ほど明るくする */
+  private drawTrail(c: { x: number; y: number }) {
+    const g = this.trail.clear(), a = this.attack;
     if (!a || a.time < a.swing.windup) return;
     const w = a.swing;
     const end = w.windup + w.active;
-    const fade = a.time <= end ? 1 : 1 - (a.time - end) / 110;
+    const fade = a.time <= end ? 1 : 1 - (a.time - end) / 130;
     if (fade <= 0) return;
     const now = this.swingAngle(a);
     const tail = a.time <= end ? w.from : w.from + (now - w.from) * (1 - fade) ** 0.7;
-    const outer = w.reach - 2;
-    const N = 14;
-    const crescent = (thick: number) => {
+    const outer = w.reach - 1, N = 18;
+    const crescent = (thick: number, from: number, r0: number) => {
       const pts: { x: number; y: number }[] = [];
-      for (let i = 0; i <= N; i++) {
-        const r = Phaser.Math.DegToRad(tail + (now - tail) * (i / N));
-        pts.push({ x: c.x + Math.cos(r) * outer, y: c.y + Math.sin(r) * outer });
-      }
+      const at = (i: number) => Phaser.Math.DegToRad(tail + (now - tail) * (from + (1 - from) * (i / N)));
+      for (let i = 0; i <= N; i++) pts.push({ x: c.x + Math.cos(at(i)) * r0, y: c.y + Math.sin(at(i)) * r0 });
       for (let i = N; i >= 0; i--) {
-        const r = Phaser.Math.DegToRad(tail + (now - tail) * (i / N));
-        const inner = outer - thick * (i / N);
-        pts.push({ x: c.x + Math.cos(r) * inner, y: c.y + Math.sin(r) * inner });
+        const inner = r0 - thick * Math.sin((i / N) * Math.PI * 0.62) ** 1.3;
+        pts.push({ x: c.x + Math.cos(at(i)) * inner, y: c.y + Math.sin(at(i)) * inner });
       }
       return pts;
     };
-    g.fillStyle(0xffc24a, 0.45 * fade).fillPoints(crescent(34), true);
-    g.fillStyle(0xfff3cf, 0.9 * fade).fillPoints(crescent(14), true);
+    for (const [thick, from, r, color, alpha] of [
+      [42, 0, outer, 0xb4481a, 0.2], [32, 0.08, outer, 0xe07a24, 0.26], [22, 0.18, outer, 0xffb347, 0.36], [12, 0.3, outer - 1, 0xffe2a0, 0.62], [5, 0.42, outer - 2, 0xffffff, 0.9],
+    ]) g.fillStyle(color, alpha * fade).fillPoints(crescent(thick, from, r), true);
   }
 
   /** 首元に遅れてついてくる布。ワールド座標で揺らし、描くときに戻す */
-  private drawScarf(g: Phaser.GameObjects.Graphics, lean: number, neck: number) {
-    const ax = this.x + (lean - 4) * this.facing, ay = this.feet + neck;
-    if (!this.scarf.length) this.scarf = Array.from({ length: 6 }, (_, i) => ({ x: ax - this.facing * i * 5, y: ay + i * 2 }));
+  private drawScarf(lean: number, neck: number) {
+    const N = 11, gap = 4.1;
+    const ax = this.x + (lean - 5) * this.facing, ay = this.feet + neck;
+    if (!this.scarf.length) this.scarf = Array.from({ length: N }, (_, i) => ({ x: ax - this.facing * i * 3, y: ay + i * 2 }));
     this.scarf[0] = { x: ax, y: ay };
-    for (let i = 1; i < this.scarf.length; i++) {
+    for (let i = 1; i < N; i++) {
       const p = this.scarf[i], q = this.scarf[i - 1];
-      p.x -= this.facing * 0.9;
-      p.y += 0.7 + Math.sin(this.clock / 130 - i) * 0.6;
-      const d = Math.hypot(p.x - q.x, p.y - q.y) || 1;
-      const k = Math.min(1, 5.5 / d);
+      p.x -= this.facing * 0.75;
+      p.y += 0.45 + Math.sin(this.clock / 150 - i * 0.75) * 0.75;
+      const d = Math.hypot(p.x - q.x, p.y - q.y) || 1, k = Math.min(1, gap / d);
       p.x = q.x + (p.x - q.x) * k;
       p.y = q.y + (p.y - q.y) * k;
     }
     const pts = this.scarf.map((p) => ({ x: (p.x - this.x) * this.facing, y: p.y - this.feet }));
-    for (const [extra, color] of [[3.5, INK], [0, 0xd9503f]] as const) {
-      for (let i = 1; i < pts.length; i++) {
-        const w = 5 + i * 0.7 + extra;
-        g.lineStyle(w, color).lineBetween(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
-        g.fillStyle(color).fillCircle(pts[i].x, pts[i].y, w / 2);
+    const g = this.cape.clear();
+    // 帯の両側の線を作る。from と to は、幅の中での位置(-1〜1)
+    const ribbon = (from: number, to: number, drop: number, last: number, color: number, alpha = 1) => {
+      const a: { x: number; y: number }[] = [], b: { x: number; y: number }[] = [];
+      for (let i = 0; i <= last; i++) {
+        const p = pts[i], q = pts[Math.min(last, i + 1)], o = pts[Math.max(0, i - 1)];
+        const dx = q.x - o.x, dy = q.y - o.y, d = Math.hypot(dx, dy) || 1;
+        const u = i / last, w = (2.4 + Math.sin(u * Math.PI * 0.75) * 2.3) * (u > 0.8 ? 1 - (u - 0.8) * 3.2 : 1), t = (drop * i) / last;
+        const y = p.y + t + Math.sin(i * 0.9 + drop) * t * 0.12;
+        a.push({ x: p.x - (dy / d) * w * from, y: y + (dx / d) * w * from });
+        b.push({ x: p.x - (dy / d) * w * to, y: y + (dx / d) * w * to });
       }
-    }
+      g.fillStyle(color, alpha).fillPoints([...a, ...b.reverse()], true);
+    };
+    const edge = dim(SCARF, 0.72);
+    ribbon(-1.3, 1.3, 9, N - 3, edge);
+    ribbon(-1, 1, 9, N - 3, dim(SCARF, 0.38));
+    ribbon(-1.28, 1.28, 0, N - 1, edge);
+    ribbon(-1, 1, 0, N - 1, SCARF);
+    ribbon(-1, -0.15, 0, N - 1, dim(SCARF, 0.28));
+    ribbon(0.45, 0.95, 0, N - 2, lit(SCARF, 0.38), 0.9);
   }
 }

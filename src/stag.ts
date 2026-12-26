@@ -1,7 +1,9 @@
 import type Phaser from 'phaser';
 import type { Grid } from './areas';
 import { STAG, TILE } from './config';
-import { type Blow, Boss, INK, type Target } from './enemy';
+import { STAG_ART } from './beasts';
+import { type Blow, Boss, type Target } from './enemy';
+import { Rig, halo, knee, star } from './paint';
 import { sound } from './sound';
 
 type Mode = 'sleep' | 'idle' | 'aim' | 'charge' | 'stun' | 'rear' | 'crouch' | 'leap';
@@ -17,6 +19,9 @@ export class Stag extends Boss {
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, STAG.width, STAG.height, STAG.hp);
+    this.rig = new Rig(scene, 'stag', STAG_ART, [['s1', 'shinB'], ['t1', 'thighB'], ['s3', 'shinB'], ['t3', 'thighB'], 'antlerB', 'torso', ['s0', 'shin'], ['t0', 'thigh'], ['s2', 'shin'], ['t2', 'thigh'], 'neck', 'antler', 'head', 'shard'], 2.8);
+    this.rig.root.setDepth(20);
+    this.g.setDepth(21);
     this.body.setGravityY(STAG.gravity);
   }
 
@@ -128,84 +133,41 @@ export class Stag extends Boss {
   }
 
   protected paint() {
-    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1);
-    const m = this.mode, white = this.flash > 0;
-    const fur = white ? 0xffffff : 0x9a6a4a, belly = white ? 0xffffff : 0xc99c74, dark = white ? 0xffffff : 0x6d4733;
-    const stun = m === 'stun', charge = m === 'charge', rear = m === 'rear';
-    const down = stun || m === 'sleep' ? 16 : m === 'crouch' ? 14 : m === 'aim' ? 6 : 0;
-    const breath = Math.sin(this.clock / 380) * 1.4;
-    const run = charge ? Math.sin(this.clock / 46) * 20 : m === 'aim' ? Math.max(0, Math.sin(this.clock / 80)) * 10 : 0;
+    const g = this.g.setPosition(this.x, this.feet).setScale(this.facing, 1), r = this.rig!;
+    const m = this.mode, stun = m === 'stun', charge = m === 'charge', rear = m === 'rear', sleep = m === 'sleep';
+    const down = sleep ? 22 : stun ? 14 : m === 'crouch' ? 14 : m === 'aim' ? 5 : 0;
+    const breath = Math.sin(this.clock / (sleep ? 900 : 480)) * 1.3, beat = this.clock / 50;
     const lift = rear ? Math.min(1, (820 - this.timer) / 300) * 30 : 0;
-    const by = -52 + down;
+    const bob = charge ? Math.sin(beat * 2) * 4 : 0, by = -54 + down + breath + bob, tilt = -lift * 0.75 + (charge ? Math.cos(beat * 2) * 4 : m === 'leap' ? -10 : m === 'aim' ? 5 : 0);
+    const rad = (tilt * Math.PI) / 180, on = (x: number, y: number) => ({ x: -30 + (x + 30) * Math.cos(rad) - y * Math.sin(rad), y: by + (x + 30) * Math.sin(rad) + y * Math.cos(rad) });
 
-    // 脚
-    const leg = (x: number, swing: number, up: number, color: number) => {
-      const top = by + 14 - up * 0.6, foot = -4 - up;
-      this.limb(x, top, x + swing * 0.5 - 3, (top + foot) / 2, 8, color);
-      this.limb(x + swing * 0.5 - 3, (top + foot) / 2, x + swing, foot, 6, color);
-      g.fillStyle(INK).fillRect(x + swing - 5, foot - 1, 11, 5);
-    };
-    leg(-24, -run, 0, dark);
-    leg(24, run, lift, dark);
-    leg(-33, run, 0, fur);
-    leg(33, -run, lift, fur);
+    // 脚。前足は 2・3、後ろ足は 0・1
+    ([[0, -31], [1, -23], [2, 30], [3, 23]] as const).forEach(([i, x], n) => {
+      const front = i > 1, hip = on(x, 10), side = i % 2 ? 1 : 0;
+      let fx = x + (front ? 3 : -3), fy = -1;
+      if (charge) { const p = beat + (front ? 2.4 : 0) + side * 0.7; fx += Math.sin(p) * 25; fy -= Math.max(0, Math.cos(p)) * 17; }
+      else if (m === 'leap') { fx += front ? 20 : -18; fy -= front ? 20 : 4; }
+      else if (front && rear) { fx += 12 + side * 7; fy -= lift * 1.35 + side * 6; }
+      else if (m === 'aim' && i === 2) { const k = Math.max(0, Math.sin(this.clock / 80)); fx += k * 12 - 4; fy -= k * 9; }
+      const k = knee(hip.x, hip.y, fx, fy - 1, 22, 24, front ? 1 : -1);
+      r.bone(`t${n}`, hip.x, hip.y, k.x, k.y, 21).bone(`s${n}`, k.x, k.y, fx, fy, 23);
+    });
+    r.put('torso', on(0, 0).x, on(0, 0).y, tilt);
+    const low = m === 'aim' || charge ? 58 : stun ? 74 : sleep ? 82 : 27, chest = on(33, -8);
+    const bend = low + tilt + Math.sin(this.clock / 700) * 1.6, nr = (bend * Math.PI) / 180;
+    r.put('neck', chest.x, chest.y, bend, 1, 0.98);
+    const hx = chest.x + Math.sin(nr) * 41, hy = chest.y - Math.cos(nr) * 41, face = m === 'aim' || charge ? 32 : sleep ? 22 : stun ? 26 + Math.sin(this.clock / 150) * 8 : 6 - lift * 0.5;
+    const cr = Math.cos((face * Math.PI) / 180), sr = Math.sin((face * Math.PI) / 180), at = (x: number, y: number) => ({ x: hx + x * cr - y * sr, y: hy + x * sr + y * cr });
+    r.frame('head', stun ? 'dizzy' : sleep ? 'shut' : this.raged || charge || m === 'aim' ? 'rage' : 'head').put('head', hx, hy, face);
+    const a0 = at(6, -8), a1 = at(1, -8), s = at(-3, -46);
+    r.put('antlerB', a0.x, a0.y, face + 17).put('antler', a1.x, a1.y, face);
+    r.put('shard', s.x, s.y, face + Math.sin(this.clock / 260) * 5, 1 + Math.sin(this.clock / 160) * 0.05, 1);
 
-    // 胴と首
-    this.blob(-41, by - 9, 14, 12, belly);
-    this.blob(0, by - lift * 0.3 + breath, 90, 46, fur);
-    g.fillStyle(belly, 0.8).fillEllipse(2, by + 12 - lift * 0.3, 62, 16);
-    const low = m === 'aim' || charge ? 26 : stun || m === 'sleep' ? 34 : 0;
-    const hx = 58 + low * 0.35, hy = by - 40 + low - lift * 0.9;
-    const neck = (k: number) => [
-      { x: 18 - k, y: by - 14 - lift * 0.4 - k }, { x: hx - 12 - k, y: hy - 8 - k }, { x: hx + 4 + k, y: hy + 8 + k }, { x: 42 + k, y: by + 10 - lift * 0.4 + k },
-    ];
-    g.fillStyle(INK).fillPoints(neck(2.2), true);
-    g.fillStyle(fur).fillPoints(neck(0), true);
-    g.fillStyle(belly).fillPoints([{ x: 34, y: by - 4 - lift * 0.4 }, { x: hx - 2, y: hy + 6 }, { x: hx + 3, y: hy + 8 }, { x: 43, y: by + 11 - lift * 0.4 }], true);
-
-    // 角。奥から先に描く
-    const antler = (ox: number, color: number) => {
-      const p = (x: number, y: number) => ({ x: hx + ox + x, y: hy - 8 + y });
-      const segs = [[p(0, 0), p(-8, -22)], [p(-8, -22), p(-2, -46)], [p(-8, -22), p(-28, -36)], [p(-2, -46), p(12, -60)], [p(-2, -46), p(-12, -62)], [p(-5, -14), p(12, -30)]];
-      for (const [w, c] of [[9, INK], [5.5, color]] as const) {
-        for (const [a, b] of segs) {
-          g.lineStyle(w, c).lineBetween(a.x, a.y, b.x, b.y);
-          g.fillStyle(c).fillCircle(a.x, a.y, w / 2).fillCircle(b.x, b.y, w / 2);
-        }
-      }
-    };
-    antler(-9, white ? 0xffffff : 0xb39a78);
-    this.blob(hx + 6, hy + 2, 32, 20, fur);
-    this.blob(hx + 20, hy + 6, 14, 11, belly);
-    this.blob(hx - 11, hy - 6, 15, 7, fur);
-    antler(1, white ? 0xffffff : 0xe2cda4);
-    // 角にからんだ大鐘の欠片
-    const glow = 0.25 + Math.sin(this.clock / 160) * 0.1;
-    const sx = hx - 2, sy = hy - 48;
-    g.fillStyle(0xffd872, glow).fillCircle(sx, sy, 24);
-    const shard = (k: number) => [{ x: sx - 10 - k, y: sy + 8 + k }, { x: sx - 5, y: sy - 13 - k }, { x: sx + 9 + k, y: sy - 8 }, { x: sx + 7 + k, y: sy + 10 + k }];
-    g.fillStyle(INK).fillPoints(shard(2.4), true);
-    g.fillStyle(0xf3bd4c).fillPoints(shard(0), true);
-    g.fillStyle(0xfff0c0, 0.8).fillTriangle(sx - 5, sy - 8, sx, sy - 9, sx - 4, sy + 5);
-
-    if (stun) {
-      g.lineStyle(2.5, INK).lineBetween(hx + 3, hy - 4, hx + 10, hy + 2).lineBetween(hx + 3, hy + 2, hx + 10, hy - 4);
-      for (let i = 0; i < 4; i++) {
-        const a = this.clock / 200 + i * 1.57;
-        g.fillStyle(0xffd872).fillCircle(hx + 4 + Math.cos(a) * 28, hy - 26 + Math.sin(a) * 8, 4);
-      }
-    } else if (m === 'sleep') g.lineStyle(2.5, INK).lineBetween(hx + 3, hy, hx + 10, hy);
-    else {
-      g.fillStyle(this.raged || charge || m === 'aim' ? 0xff6a4a : INK).fillCircle(hx + 6, hy - 1, 3.4);
-      g.lineStyle(2.5, INK).lineBetween(hx, hy - 7, hx + 9, hy - 4);
-    }
-    if (m === 'aim') g.fillStyle(0xf0e6d8, 0.6).fillCircle(hx + 32 + (this.clock % 260) / 14, hy + 10, 4 + (this.clock % 260) / 60);
-
-    if (this.fogged) {
-      for (let i = 0; i < 9; i++) {
-        const a = this.clock / 700 + i * 0.7;
-        g.fillStyle(0xaec4cc, 0.32).fillEllipse(Math.cos(a) * 54 + 6, by - 8 + Math.sin(a * 1.3 + i) * 34, 66, 40);
-      }
+    if (stun) for (let i = 0; i < 4; i++) { const a = this.clock / 200 + i * 1.57; star(g, hx + 8 + Math.cos(a) * 30, hy - 26 + Math.sin(a) * 8, 6); }
+    if (m === 'aim') { const t = (this.clock % 320) / 320, n = at(40, 8); halo(g, n.x + t * 18, n.y + t * 6, 6 + t * 11, 0xf4ece2, (1 - t) * 0.9); }
+    if (this.fogged) for (let i = 0; i < 9; i++) {
+      const a = this.clock / 700 + i * 0.7;
+      halo(g, Math.cos(a) * 54 + 6, by - 8 + Math.sin(a * 1.3 + i) * 34, 40, 0xb8ccd6, 0.4);
     }
   }
 }

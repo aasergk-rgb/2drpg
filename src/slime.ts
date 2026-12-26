@@ -1,8 +1,10 @@
 import type Phaser from 'phaser';
 import type { Grid } from './areas';
 import { SLIME } from './config';
-import { type Blow, Enemy, INK, type Target } from './enemy';
+import { SLIME_ART } from './beasts';
+import { type Blow, Enemy, type Target } from './enemy';
 import { hasFloor } from './level';
+import { Rig } from './paint';
 import { sound } from './sound';
 
 export class Slime extends Enemy {
@@ -11,6 +13,8 @@ export class Slime extends Enemy {
 
   constructor(scene: Phaser.Scene, grid: Grid, home: { x: number; y: number }) {
     super(scene, grid, home, SLIME.width, SLIME.height, SLIME.hp);
+    this.rig = new Rig(scene, 'slime', SLIME_ART, [['w1', 'wisp'], ['w2', 'wisp'], 'body', 'eyes'], 3.4);
+    this.rig.root.setDepth(20);
     this.body.setGravityY(SLIME.gravity).setMaxVelocityY(700);
   }
 
@@ -72,31 +76,15 @@ export class Slime extends Enemy {
   }
 
   protected paint() {
-    const g = this.g;
-    const angry = this.mode === 'telegraph';
-    const shiver = angry ? Math.sin(this.clock / 14) * 1.6 : 0;
-    g.setPosition(this.x + shiver, this.feet).setScale(this.facing * (2 - this.squash), this.squash);
-    const white = this.flash > 0;
-    const main = white ? 0xffffff : angry ? 0xa88fb0 : 0x7f9fb3;
-    const shape = (grow: number) => {
-      const pts: { x: number; y: number }[] = [];
-      for (let i = 0; i <= 20; i++) {
-        const t = Math.PI + (i / 20) * Math.PI;
-        pts.push({ x: Math.cos(t) * (20 + grow), y: Math.sin(t) * (29 + grow) - 3 });
-      }
-      pts.push({ x: 16 + grow, y: grow / 2 }, { x: -16 - grow, y: grow / 2 });
-      return pts;
-    };
-    g.fillStyle(INK).fillPoints(shape(2.2), true);
-    g.fillStyle(main).fillPoints(shape(0), true);
-    if (!white) {
-      g.fillStyle(0xffffff, 0.35).fillEllipse(-8, -21, 11, 7);
-      g.fillStyle(0x45606f, 0.45).fillEllipse(0, -3, 30, 6);
-      // 頭からたなびく霧
-      const w = Math.sin(this.clock / 200) * 4;
-      g.fillStyle(0xb9cdd3, 0.55).fillCircle(-3 + w, -36, 5).fillCircle(-8 + w * 1.6, -43, 3);
+    const angry = this.mode === 'telegraph', shiver = angry ? Math.sin(this.clock / 14) * 1.6 : 0;
+    this.g.setPosition(this.x + shiver, this.feet).setScale(this.facing * (2 - this.squash), this.squash);
+    const sway = Math.sin(this.clock / 300), v = this.body.velocity, r = this.rig!;
+    r.frame('body', angry ? 'rage' : 'body').put('body', 0, 0, v.x * this.facing * 0.03);
+    r.frame('eyes', angry ? 'glare' : 'eyes').put('eyes', 4 + Math.min(2, Math.abs(v.x) / 80), -12.5 - v.y * 0.006, 0, 1, !angry && this.clock % 2900 < 100 ? 0.15 : 1);
+    // 頭からたなびく霧
+    for (const [slot, k] of [['w1', 0], ['w2', 0.5]] as const) {
+      const t = (this.clock / 1500 + k) % 1;
+      r.put(slot, -2 - t * 9 + sway * 3 * t, -28 - t * 20, t * 90, 0.9 - t * 0.5, 0.9 - t * 0.5).fade(slot, Math.sin(t * Math.PI) * 0.85);
     }
-    g.fillStyle(INK).fillEllipse(4, -14, 5, angry ? 4 : 8).fillEllipse(13, -14, 5, angry ? 4 : 8);
-    if (angry) g.lineStyle(2.5, INK).lineBetween(-1, -21, 6, -18).lineBetween(17, -21, 11, -18);
   }
 }
