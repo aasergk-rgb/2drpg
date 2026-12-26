@@ -80,6 +80,10 @@ class Sound {
   screech() { this.tone(900, 1500, 0.16, 0.22, 'sawtooth'); this.tone(1500, 1050, 0.24, 0.16, 'triangle'); }
   gust() { this.hiss(500, 1500, 0.8, 0.55); }
   bow() { this.tone(420, 160, 0.1, 0.35, 'triangle'); this.hiss(2600, 1200, 0.12, 0.35); }
+  splash() { this.hiss(700, 1800, 0.22, 0.5); this.tone(240, 120, 0.14, 0.25, 'sine'); }
+  stroke() { this.hiss(420, 820, 0.14, 0.3); }
+  hush() { this.bell(131, 2.4, 0.5); this.hiss(2600, 160, 0.7, 0.45); }
+  choir() { [262, 330, 392, 523].forEach((f, i) => this.tone(f, f * 1.12, 2.6 - i * 0.2, 0.13, 'triangle')); }
   chain() { this.bell(1760, 0.4, 0.25); this.hiss(2400, 5200, 0.16, 0.3); }
   airJump() { this.hiss(900, 2600, 0.16, 0.45); this.bell(1568, 0.35, 0.16); }
   gate() { this.hiss(260, 90, 0.7, 0.9); this.tone(90, 55, 0.6, 0.5, 'triangle'); }

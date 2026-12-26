@@ -158,6 +158,29 @@ function drawDecor(g: Phaser.GameObjects.Graphics, area: AreaDef, grid: Grid, th
       box(-2.5, -104, 5, 104, 0x7d6a56);
       g.fillStyle(INK).fillPoints([{ x: x + 1, y: y - 106 }, { x: x - 58, y: y - 100 }, { x: x - 44, y: y - 90 }, { x: x - 60, y: y - 76 }, { x: x + 1, y: y - 74 }], true);
       g.fillStyle(d.tint ?? 0xd9704a).fillPoints([{ x: x - 1, y: y - 103 }, { x: x - 52, y: y - 97 }, { x: x - 40, y: y - 90 }, { x: x - 53, y: y - 79 }, { x: x - 1, y: y - 77 }], true);
+    } else if (d.kind === 'pillar') {
+      // 折れた石柱
+      const h = 90 + rand(d.x) * 80;
+      box(-22, -12, 44, 12, 0x8494a0);
+      box(-15, -h, 30, h - 12, 0x71818f);
+      g.fillStyle(0x91a2ae).fillRect(x - 10, y - h + 4, 5, h - 18).fillRect(x + 3, y - h + 4, 4, h - 18);
+      g.fillStyle(INK).fillTriangle(x - 17, y - h + 3, x + 17, y - h + 3, x - 5, y - h - 17).fillStyle(0x71818f).fillTriangle(x - 12, y - h + 3, x + 11, y - h + 3, x - 5, y - h - 12);
+    } else if (d.kind === 'arch') {
+      box(-66, -150, 24, 150, 0x71818f);
+      box(42, -150, 24, 150, 0x71818f);
+      box(-78, -174, 156, 26, 0x8494a0);
+      g.fillStyle(0x9fb0bb).fillRect(x - 70, y - 170, 140, 5);
+      g.fillStyle(INK).fillCircle(x, y - 160, 17).fillStyle(0x5f9a9a).fillCircle(x, y - 160, 13).fillStyle(0x71818f).fillTriangle(x - 6, y - 154, x + 6, y - 154, x, y - 169);
+    } else if (d.kind === 'boat') {
+      // 岸につけた小舟と、灯り
+      box(-52, -120, 7, 120, 0x7d6a56);
+      g.fillStyle(0xffd872, 0.2).fillCircle(x - 32, y - 104, 34);
+      g.lineStyle(4, INK).lineBetween(x - 48, y - 118, x - 32, y - 118);
+      box(-40, -116, 16, 22, 0xffd872);
+      g.fillStyle(INK).fillPoints([{ x: x - 46, y: y - 30 }, { x: x + 62, y: y - 30 }, { x: x + 44, y: y + 1 }, { x: x - 30, y: y + 1 }], true);
+      g.fillStyle(0x9a6a44).fillPoints([{ x: x - 40, y: y - 26 }, { x: x + 56, y: y - 26 }, { x: x + 42, y: y - 3 }, { x: x - 28, y: y - 3 }], true);
+      g.fillStyle(0xc08a5a).fillRect(x - 39, y - 25, 94, 5);
+      g.lineStyle(7, INK).lineBetween(x + 6, y - 34, x + 40, y - 78).lineStyle(3.5, 0xc99746).lineBetween(x + 6, y - 34, x + 40, y - 78);
     } else if (d.kind === 'nest') {
       for (let i = 0; i < 26; i++) {
         const dx = -130 + rand(i) * 260, w = 70 + rand(i + 7) * 60, up = 6 + rand(i + 3) * 34, tilt = (rand(i + 11) - 0.5) * 26;
@@ -207,7 +230,7 @@ export function drawTerrain(scene: Phaser.Scene, area: AreaDef, grid: Grid, them
 
   each((x, y, px, py) => {
     if (!cave[y][x]) return;
-    g.fillStyle(Phaser.Display.Color.IntegerToColor(theme.deep).darken(theme.dark ? 10 : theme.peaks ? 16 : 32).color).fillRect(px, py, TILE, TILE);
+    g.fillStyle(Phaser.Display.Color.IntegerToColor(theme.deep).darken(theme.dark ? 10 : theme.peaks || theme.ruins ? 16 : 32).color).fillRect(px, py, TILE, TILE);
     if (rand(x * 7 + y * 31) > 0.72) g.fillStyle(theme.dark ? theme.soil : theme.deep, theme.dark ? 0.45 : 0.8).fillRoundedRect(px + 4, py + 9, 20, 11, 4);
   });
   drawDecor(g, area, grid, theme);
@@ -295,6 +318,34 @@ export function drawBackground(scene: Phaser.Scene, grid: Grid, theme: Theme) {
     { f: 0.25, color: theme.mid, base: 400, step: 86, size: 1.15, seed: 11 },
     { f: 0.5, color: theme.near, base: 450, step: 118, size: 1.12, seed: 47 },
   ];
+  if (theme.ruins) {
+    layers.forEach(({ f, color, step, seed }, n) => {
+      const g = scene.add.graphics().setScrollFactor(f, f * 0.6).setDepth(-30 + n * 10);
+      const width = worldW * f + VIEW_W, offset = tall * f * 0.6;
+      const tint = Phaser.Display.Color.IntegerToColor(color), pale = tint.clone().lighten(7).color, dim = tint.clone().darken(9).color;
+      g.fillStyle(color).fillRect(0, 610, width, 110);
+      for (let i = 0; i * step * 1.5 < width + 100; i++) {
+        // 傾いた塔、丸屋根、連なる窓。沈んだ都の家並み
+        const x = i * step * 1.5 + rand(i + seed) * 60, w = 62 + rand(i * 3 + seed) * 50, h = 150 + rand(i * 2 + seed) * 230, top = 640 - h;
+        const kind = Math.floor(rand(i * 7 + seed) * 3), lean = (rand(i * 5 + seed) - 0.5) * 26;
+        g.fillStyle(color).fillPoints([{ x: x - w / 2, y: 720 }, { x: x - w / 2 + lean, y: top }, { x: x + w / 2 + lean, y: top }, { x: x + w / 2, y: 720 }], true);
+        if (kind === 0) g.fillTriangle(x - w * 0.62 + lean, top + 2, x + w * 0.62 + lean, top + 2, x + lean, top - 74);
+        else if (kind === 1) g.fillEllipse(x + lean, top, w * 1.05, 78).fillRect(x + lean - 2, top - 62, 4, 30);
+        else g.fillRect(x - w / 2 + lean, top - 22, w * 0.24, 24).fillRect(x + lean + w * 0.12, top - 12, w * 0.3, 14);
+        g.fillStyle(pale).fillRect(x - w / 2 + lean * 0.7, top + 16, w, 5);
+        for (let k = 0; k * 46 < h - 60; k++) for (const side of [-1, 1]) {
+          const wx = x + side * w * 0.2 + lean * (1 - (k * 46 + 40) / h), wy = top + 40 + k * 46;
+          g.fillStyle(dim).fillRect(wx - 6, wy, 12, 18).fillCircle(wx, wy, 6);
+        }
+      }
+      bake(g, width, 720, 1.5, offset);
+      const haze = scene.add.graphics().setScrollFactor(f, f * 0.6).setDepth(-29 + n * 10);
+      haze.fillStyle(0xbfe0e2, theme.fog);
+      for (let i = 0; i * 140 < width; i++) haze.fillEllipse(i * 140, 620 - n * 20 + rand(i + seed) * 60, 320, 90 + rand(i) * 50);
+      scene.tweens.add({ targets: bake(haze, width, 720, 0.5, offset), x: '-=70', duration: 8000 + n * 2600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    });
+    return;
+  }
   if (theme.peaks) {
     layers.forEach(({ f, color, step, seed }, n) => {
       const g = scene.add.graphics().setScrollFactor(f, f * 0.6).setDepth(-30 + n * 10);

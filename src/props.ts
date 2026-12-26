@@ -73,6 +73,12 @@ export class Chime {
       { x: -5 - k, y: -14 - k }, { x: 5 + k, y: -14 - k }, { x: 9 + k, y: 2 }, { x: 15 + k, y: 11 }, { x: 15 + k, y: 13 + k },
       { x: -15 - k, y: 13 + k }, { x: -15 - k, y: 11 }, { x: -9 - k, y: 2 },
     ];
+    if (this.gate.startsWith('tide:')) {
+      // 水門の鐘。下に水のしるしがついている
+      g.lineStyle(7, INK).lineBetween(-22, 26, 22, 26).lineStyle(3.5, 0x6fd0dc).beginPath();
+      for (let x = -20; x <= 20; x += 4) g[x === -20 ? 'moveTo' : 'lineTo'](x, 26 + Math.sin(x / 4 + this.clock / 200) * 2);
+      g.strokePath();
+    }
     g.fillStyle(INK).fillCircle(0, 16, 5).fillPoints(bell(2.4), true);
     g.fillStyle(this.rung ? 0xa98a55 : 0xf3bd4c).fillPoints(bell(0), true);
     g.fillStyle(0xfff0c0, 0.6).fillRect(-5, -9, 3, 15);
@@ -138,7 +144,7 @@ export class Item {
     }
     if (this.taken) return;
     const y = -30 + Math.sin(this.clock / 420) * 5;
-    const color = ['resonance', 'quake', 'boots', 'chain'].includes(this.id) ? 0xffd872 : 0xc4e4ee;
+    const color = ['resonance', 'quake', 'boots', 'chain', 'silence'].includes(this.id) ? 0xffd872 : 0xc4e4ee;
     g.fillStyle(color, 0.16).fillCircle(0, y, 27 + Math.sin(this.clock / 230) * 3);
     g.fillStyle(color, 0.4).fillCircle(0, y, 14);
     g.fillStyle(0xffffff).fillCircle(0, y, 6.5);
@@ -237,5 +243,6 @@ export function drawPerson(g: Phaser.GameObjects.Graphics, look: Look, clock: nu
     { x: 9, y: y - 4 }, { x: 2, y: y - 3 }, { x: -2, y: y + 1 }, { x: -3, y: y + 9 }, { x: -11, y: y + 11 }, { x: -13, y: y - 2 },
     { x: -9, y: y - 10 }, { x: 0, y: y - 13 }, { x: 8, y: y - 10 },
   ], true);
+  if (look.beard) g.fillStyle(INK).fillTriangle(-6, y + 4, 11, y + 4, 4, y + 21).fillStyle(look.hair).fillTriangle(-4, y + 5, 9, y + 5, 3.5, y + 18);
   g.fillStyle(INK).fillEllipse(5, y + 1, 3, clock % 3700 < 110 ? 1 : 4.6);
 }

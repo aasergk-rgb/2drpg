@@ -5,7 +5,7 @@ import { Bat } from './bat';
 import { Bell } from './bell';
 import { Boar } from './boar';
 import { Bug } from './bug';
-import { BUG, CHAIN, ECHO, PLAYER, QUAKE, RENDER_SCALE, TILE, VIEW_H, VIEW_W } from './config';
+import { BUG, CHAIN, ECHO, PLAYER, QUAKE, RENDER_SCALE, SILENCE, TILE, VIEW_H, VIEW_W } from './config';
 import type { Controls } from './controls';
 import type { Blow, Boss, Enemy, Shot } from './enemy';
 import { Forge } from './forge';
@@ -23,11 +23,17 @@ import { sound } from './sound';
 import { Sprite } from './sprite';
 import { Stag } from './stag';
 import {
-  type Place, freePoints, gainXp, has, magicPower, maxHp, maxMp, playTime, refill, save, setFlag, state, swordPower, voices,
+  type Place, freePoints, gainXp, has, magicPower, maxHp, maxMp, playTime, refill, save, setFlag, state, swordPower, voices, type Spell, flipFlag,
 } from './state';
 import * as story from './story';
 import { Sylphe } from './sylphe';
 import { FONT } from './ui';
+import { Choir } from './choir';
+import { Mirror } from './mirror';
+import { Phantom, Vent } from './phantom';
+import { Serpent } from './serpent';
+import { Soldier } from './soldier';
+import { Pool } from './water';
 import { Crumble, Wind, drawChain, drawRing } from './wind';
 
 interface Echo { x: number; y: number; vx: number; vy: number; left: number; blade?: boolean }
@@ -39,7 +45,9 @@ interface Cart { x: number; y: number; dir: 1 | -1; end: number }
 const REGIONS = [
   { prefix: 'village', name: 'カンパネ村' }, { prefix: 'forest', name: 'ざわめきの森' },
   { prefix: 'mine', name: '沈んだ鉱山' }, { prefix: 'cliff', name: '風哭きの断崖' },
+  { prefix: 'city', name: '水底の旧都' },
 ];
+const SPELL_ORDER: Spell[] = ['echo', 'quake', 'silence'];
 interface Person { npc: story.Npc; x: number; y: number; g: Phaser.GameObjects.Graphics }
 
 export class StageScene extends Phaser.Scene {
@@ -60,6 +68,12 @@ export class StageScene extends Phaser.Scene {
   crumbles: Crumble[] = [];
   shots: Shot[] = [];
   rings: { x: number; y: number }[] = [];
+  pools: Pool[] = [];
+  phantoms: Phantom[] = [];
+  vents: Vent[] = [];
+  /** 静寂の残り時間 */
+  silent = 0;
+  private dullAt = -9999;
 
   private aimed?: Catch;
   private link?: { x: number; y: number; time: number };
@@ -90,6 +104,7 @@ export class StageScene extends Phaser.Scene {
   private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
   private debris!: Phaser.GameObjects.Particles.ParticleEmitter;
   private mist!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private bubbles!: Phaser.GameObjects.Particles.ParticleEmitter;
 
   constructor() { super('stage'); }
 
@@ -107,6 +122,7 @@ export class StageScene extends Phaser.Scene {
     this.rocks = [];
     this.carts = [];
     this.shots = [];
+    this.silent = 0;
     this.aimed = this.link = undefined;
     this.shade = undefined;
   }
@@ -140,7 +156,12 @@ export class StageScene extends Phaser.Scene {
     });
     this.winds = area.winds.map((w) => new Wind(w));
     this.rings = area.rings.map((r) => toPx(r));
+    this.pools = area.pools.map((d) => new Pool(d, has(`tide:${d.id}`)));
+    this.vents = area.vents.map((v) => new Vent(v));
+    this.phantoms = area.phantoms.map((d) => new Phantom(d));
+    this.phantoms.forEach((f) => this.grid.ledge(f.def.x0, f.def.x1, f.def.row));
     const tiles = this.tiles = buildCollision(this, this.grid);
+    this.phantoms.filter((f) => !f.solid).forEach((f) => this.setLedge(f.def, false));
     this.rocks = area.rocks.map((r) => { const p = toPx(r); return new Rock(this, p.x, p.y, false); });
     this.carts = area.rails.flatMap((r) => {
       const a = toPx({ x: r.from, row: r.row }), b = toPx({ x: r.to, row: r.row });
@@ -163,7 +184,7 @@ export class StageScene extends Phaser.Scene {
       return bell;
     });
     this.gates = area.gates.map((d) => new Gate(this, d.id, d.x, d.top, d.bottom, !!d.fog, has(d.fog ? d.id.slice(4) : d.id)));
-    this.chimes = area.chimes.map((c) => { const p = toPx(c); return new Chime(this, p.x, p.y, c.gate, has(c.gate)); });
+    this.chimes = area.chimes.map((c) => { const p = toPx(c); return new Chime(this, p.x, p.y, c.gate, !c.gate.startsWith('tide:') && has(c.gate)); });
     this.items = area.items.map((it) => { const p = toPx(it); return new Item(this, it.id, p.x, p.y, has(it.id)); });
     this.mushrooms = area.mushrooms.map((m) => { const p = toPx(m); return new Mushroom(this, p.x, p.y); });
     if (area.boss && !has(area.boss.flag)) this.gates.push(new Gate(this, 'arena', 0, 12, 15, false, true));
@@ -174,6 +195,7 @@ export class StageScene extends Phaser.Scene {
     this.makeParticles();
     const peaceful = area.id === 'village' && has('olga');
     this.enemies = peaceful || (area.boss && has(area.boss.flag)) ? [] : area.enemies.map((e) => this.makeEnemy(e.kind, toPx(e)));
+    if (this.boss instanceof Choir) this.enemies.push(...this.boss.singers);
     this.player = new Player(this, this.spawn.x, this.spawn.y);
     this.safe = { x: this.spawn.x, y: this.spawn.y };
     const walkers = this.enemies.filter((e) => !e.flies).map((e) => e.box);
@@ -187,6 +209,8 @@ export class StageScene extends Phaser.Scene {
     this.player.onJump = () => this.dust.explode(4, this.player.x, this.player.feet - 2);
     this.player.onCast = () => this.fireEcho();
     this.player.onQuake = () => this.shockwave();
+    this.player.onSilence = () => this.silence();
+    this.player.onStroke = () => this.bubbles.explode(5, this.player.x, this.player.feet - 6);
     this.player.onChain = () => this.throwChain();
     this.player.onAirJump = () => { this.dust.explode(6, this.player.x, this.player.feet); this.ripple(this.player.x, this.player.feet, 30, 260); };
     this.player.onGrab = () => { if (this.boss instanceof Sylphe) this.boss.grab(); };
@@ -227,20 +251,24 @@ export class StageScene extends Phaser.Scene {
       };
       return golem;
     }
+    if (kind === 'soldier') return new Soldier(this, this.grid, at);
+    if (kind === 'mirror') return new Mirror(this, this.grid, at);
+    if (kind === 'serpent') return new Serpent(this, this.grid, at, this.pools.find((q) => q.spans(at.x))!);
     if (kind === 'sprite') return new Sprite(this, this.grid, at);
     if (kind === 'harpy' || kind === 'archer') {
       const foe = kind === 'harpy' ? new Harpy(this, this.grid, at) : new Archer(this, this.grid, at);
       foe.onShot = (s) => this.shots.push(s);
       return foe;
     }
-    const boss: Boss = kind === 'stag' ? new Stag(this, this.grid, at) : kind === 'forge' ? new Forge(this, this.grid, at) : new Sylphe(this, this.grid, at);
-    if (boss instanceof Sylphe) boss.onShot = (s) => this.shots.push(s);
+    const boss: Boss = kind === 'stag' ? new Stag(this, this.grid, at) : kind === 'forge' ? new Forge(this, this.grid, at)
+      : kind === 'choir' ? new Choir(this, this.grid, at) : new Sylphe(this, this.grid, at);
+    if (boss instanceof Sylphe || boss instanceof Choir) boss.onShot = (s) => this.shots.push(s);
     boss.onSlam = (strong) => {
       sound.slam();
       this.shake(strong ? 320 : 200, strong ? 0.009 : 0.006);
-      this.dust.explode(18, boss.x, boss.feet - 3);
+      this.dust.explode(18, boss.x, at.y - 3);
     };
-    boss.onWave = (x, dir) => this.waves.push(kind === 'sylphe'
+    boss.onWave = (x, dir) => this.waves.push(kind === 'sylphe' || kind === 'choir'
       ? { x: x + dir * 40, y: at.y, dir, left: this.worldW, wind: true }
       : { x: x + dir * 40, y: boss.feet, dir, left: kind === 'stag' ? 620 : 340 });
     boss.onRain = (xs) => {
@@ -283,6 +311,13 @@ export class StageScene extends Phaser.Scene {
         this.hud.say(story.BOSS3_STORM);
         return;
       }
+      if (phase === 'charge') {
+        if (!has('hint:hush')) { setFlag('hint:hush'); this.hud.toast('合唱が来る! 「静寂」で止めろ!'); }
+        return;
+      }
+      if (phase === 'fake') { this.hud.toast('まぼろしだ!'); return; }
+      if (phase === 'found') { this.shake(180, 0.004); this.hud.toast('本物を見つけた!'); return; }
+      if (phase === 'grief') { sound.choir(); this.hud.say(story.BOSS4_RAGE); return; }
       sound.roar();
       if (phase === 'rage') { this.hud.say(story.BOSS2_RAGE); return; }
       this.mist.explode(40, boss.x, boss.y);
@@ -321,7 +356,8 @@ export class StageScene extends Phaser.Scene {
       const pressed = this.controls.takePressed();
       if (pressed.has('menu')) { this.hud.openMenu(); return; }
       if (pressed.has('swap') && has('quake')) {
-        state.spell = state.spell === 'echo' ? 'quake' : 'echo';
+        const known = SPELL_ORDER.filter((s) => s === 'echo' || has(s));
+        state.spell = known[(known.indexOf(state.spell) + 1) % known.length];
         sound.select();
       }
       this.checkInteract(pressed.has('interact'));
@@ -331,6 +367,9 @@ export class StageScene extends Phaser.Scene {
         return e.alive && gap > -10 && gap < e.body.width / 2 + 22 && Math.abs(e.feet - p.feet) < 60;
       });
       p.wind = this.windAt(p.x, p.feet - 20);
+      const wet = this.pools.find((q) => q.holds(p.x, p.feet - 14));
+      if (wet && p.water === undefined && p.body.velocity.y > 200) { sound.splash(); this.bubbles.explode(12, p.x, p.feet); }
+      p.water = wet?.surface;
       const { boss } = this;
       if (boss instanceof Sylphe) {
         if (p.hook?.boss) { p.hook.x = boss.perch.x; p.hook.y = boss.perch.feet - 26; }
@@ -339,16 +378,25 @@ export class StageScene extends Phaser.Scene {
       this.aimed = has('chain') && !p.cling && !p.ride ? this.findCatch() : undefined;
       p.update(dt, this.controls, pressed);
     }
-    this.enemies.forEach((e) => e.update(dt, { x: p.x, feet: p.feet, dead: p.dead || this.leaving }));
+    this.enemies.forEach((e) => {
+      if (this.silent > 0 && !e.isBoss) e.still(dt);
+      else e.update(dt, { x: p.x, feet: p.feet, dead: p.dead || this.leaving });
+    });
     this.strike();
     if (p.ride) this.rideCart();
-    this.moveRocks(dt);
-    this.moveCrumbles(dt);
-    this.moveShots(dt);
-    this.winds.forEach((w) => w.update(dt));
+    this.pools.forEach((q) => q.update(dt));
+    this.chimes.forEach((c) => { if (c.gate.startsWith('tide:') && c.rung && !this.pools.some((q) => q.moving)) c.reset(); });
+    if (this.silent > 0) this.holdStill(dt);
+    else {
+      this.moveRocks(dt);
+      this.moveCrumbles(dt);
+      this.movePhantoms(dt);
+      this.moveShots(dt);
+      this.winds.forEach((w) => w.update(dt));
+    }
     if (this.link && (this.link.time -= dt) <= 0) this.link = undefined;
     this.moveEchoes(dt);
-    this.moveWaves(dt);
+    if (this.silent <= 0) this.moveWaves(dt);
     this.moveDrops(dt);
     if (!this.leaving) {
       this.touchThings();
@@ -382,6 +430,9 @@ export class StageScene extends Phaser.Scene {
     if (this.area.id === 'village' && has('boss3') && !has('ch3')) {
       this.hud.say(story.RETURN3, () => { this.progress('ch3'); this.chapterEnd('第3章 完', 12); });
     }
+    if (this.area.id === 'village' && has('boss4') && !has('ch4')) {
+      this.hud.say(story.RETURN4, () => { this.progress('ch4'); this.chapterEnd('第4章 完', 16); });
+    }
   }
 
   private checkTriggers() {
@@ -402,7 +453,7 @@ export class StageScene extends Phaser.Scene {
       return;
     }
     if (!p.onGround) return;
-    const hit = this.area.triggers.find((t) => col >= t.from && col <= t.to + 1 && p.feet >= (t.minRow ?? 0) * TILE && !has(t.flag) && (t.when?.() ?? true));
+    const hit = this.area.triggers.find((t) => col >= t.from && col <= t.to + 1 && p.feet >= (t.minRow ?? 0) * TILE && p.feet <= (t.maxRow ?? 999) * TILE + 1 && !has(t.flag) && (t.when?.() ?? true));
     if (hit) this.hud.say(hit.lines, () => setFlag(hit.flag));
   }
 
@@ -616,7 +667,7 @@ export class StageScene extends Phaser.Scene {
     if (dealt <= 1) sound.clank();
     else sound.hit(step);
     this.sparks.explode(step === 2 ? 18 : 9, e.isBoss ? (e.x + this.player.x) / 2 : e.x, e.y - 4);
-    this.popText(e.x, e.body.y - 22, dealt ? String(dealt) : 'ガード', step === 2 && dealt > 1);
+    this.popText(e.x, e.body.y - 22, dealt ? String(dealt) : e.guardText, step === 2 && dealt > 1);
     if (e.alive) return;
     state.defeated++;
     this.mist.explode(e.isBoss ? 60 : 16, e.x, e.y);
@@ -642,12 +693,19 @@ export class StageScene extends Phaser.Scene {
     gainXp(e.xp);
     refill();
     state.respawn = { area: 'village', x: 38.5 * TILE, y: 15 * TILE };
-    state.gold += this.area.id === 'arena' ? 60 : this.area.id === 'arena2' ? 120 : 200;
+    state.gold += this.area.id === 'arena' ? 60 : this.area.id === 'arena2' ? 120 : this.area.id === 'arena3' ? 200 : 300;
     this.rocks.forEach((r) => r.remove());
     const { flag, end } = this.area.boss!;
     setFlag(flag);
     this.time.delayedCall(1500, () => {
       sound.treasure();
+      this.refreshPeople();
+      // 駆けつけた人は、画面に入る場所に立たせる
+      this.people.forEach((k, i) => {
+        k.x = Phaser.Math.Clamp(this.player.x + (i ? -130 : 170), 2 * TILE, this.worldW - 2 * TILE);
+        k.g.x = k.x;
+        this.mist.explode(12, k.x, k.y - 24);
+      });
       this.hud.say(end, () => { this.leaving = false; this.go(state.respawn, 900); });
     });
   }
@@ -726,8 +784,48 @@ export class StageScene extends Phaser.Scene {
       const v = w.at(x, y);
       if (v) { wind.x += v.x; wind.y += v.y; }
     }
+    if (this.silent > 0) return { x: 0, y: wind.y };
     for (const e of this.enemies) if (e instanceof Sprite) wind.x += e.breeze(x, y);
     return wind;
+  }
+
+  /** 通り抜けられる足場を、出したり消したりする */
+  private setLedge(c: { x0: number; x1: number; row: number }, on: boolean) {
+    for (let x = c.x0; x <= c.x1; x++) {
+      this.grid.cells[c.row][x] = on ? LEDGE : EMPTY;
+      const tile = this.tiles.getTileAt(x, c.row);
+      if (on) tile?.setCollision(false, false, true, false);
+      else tile?.setCollision(false);
+    }
+  }
+
+  private movePhantoms(dt: number) {
+    this.vents.forEach((v) => v.update(dt));
+    for (const f of this.phantoms) if (f.update(dt)) this.setLedge(f.def, f.solid);
+  }
+
+  // --- 静寂 ---
+
+  private silence() {
+    const p = this.player;
+    sound.hush();
+    this.ripple(p.x, p.feet - 24, 620, 700);
+    this.silent = SILENCE.ms;
+    this.enemies.filter((e) => e.alive && !e.isBoss).forEach((e) => { e.body.moves = false; });
+    if (!(this.boss instanceof Choir) || !this.boss.awake) return;
+    if (this.boss.hush()) {
+      // 合唱が止まれば、飛んでいる音も消える
+      this.shots = [];
+      this.waves = [];
+      this.freeze(120);
+      this.hud.toast('合唱が止まった! 口の動いている者を探せ!');
+    } else this.hud.toast('まだ歌っていない。力をためたときに使おう');
+  }
+
+  private holdStill(dt: number) {
+    if ((this.silent -= dt) > 0) return;
+    this.silent = 0;
+    this.enemies.filter((e) => e.alive && !e.isBoss).forEach((e) => { e.body.moves = true; });
   }
 
   private moveCrumbles(dt: number) {
@@ -738,12 +836,7 @@ export class StageScene extends Phaser.Scene {
       const mid = ((c.x0 + c.x1 + 1) / 2) * TILE, y = c.row * TILE;
       if (change === 'crack') { this.dust.explode(5, mid, y + 14); sound.rail(); continue; }
       const gone = change === 'break';
-      for (let x = c.x0; x <= c.x1; x++) {
-        this.grid.cells[c.row][x] = gone ? EMPTY : LEDGE;
-        const tile = this.tiles.getTileAt(x, c.row);
-        if (gone) tile?.setCollision(false);
-        else tile?.setCollision(false, false, true, false);
-      }
+      this.setLedge(c, !gone);
       if (gone) { this.debris.explode(8, mid, y + 8); if (Math.abs(mid - p.x) < 500) sound.crumble(); }
     }
   }
@@ -930,6 +1023,24 @@ export class StageScene extends Phaser.Scene {
   }
 
   private ringChime(c: Chime) {
+    const tide = c.gate.startsWith('tide:');
+    if (!tide && this.pools.some((q) => q.holds(c.x, c.y - 6))) {
+      if (this.clock - this.dullAt > 1500) { this.dullAt = this.clock; sound.slam(); this.hud.toast('水の中の鐘は、響かない'); }
+      return;
+    }
+    if (tide) {
+      c.ring();
+      sound.chime();
+      sound.gate();
+      this.ripple(c.x, c.y, 260, 900);
+      this.shake(500, 0.003);
+      const id = c.gate.slice(5);
+      flipFlag(c.gate);
+      let full = false;
+      this.pools.filter((q) => q.def.id === id).forEach((q) => { full = q.flip(); });
+      this.hud.toast(full ? '水位が上がっていく' : '水が引いていく');
+      return;
+    }
     c.ring();
     sound.chime();
     this.ripple(c.x, c.y, 130);
@@ -987,7 +1098,7 @@ export class StageScene extends Phaser.Scene {
       title,
       body: `時間 ${playTime()}  Lv ${state.level}\n倒した敵 ${state.defeated}  遺声 ${voices()} / ${voiceMax}`,
       options: [
-        { label: '村を歩く', note: has('ch3') ? '二段ジャンプと鎖で、前の土地の宝にも届きます' : has('ch2') ? '震波で、森の奥のひびも割れます' : 'ミレの店が開きました。鉱山は村の西です', act: () => {} },
+        { label: '村を歩く', note: has('ch4') ? '大鐘楼への道は、次の章で開きます' : has('ch3') ? '二段ジャンプと鎖で、前の土地の宝にも届きます' : has('ch2') ? '震波で、森の奥のひびも割れます' : 'ミレの店が開きました。鉱山は村の西です', act: () => {} },
         { label: 'タイトルへ', act: () => this.hud.toTitle() },
       ],
     });
@@ -1015,6 +1126,11 @@ export class StageScene extends Phaser.Scene {
       state.mp = maxMp();
       state.spell = 'quake';
       this.hud.say(story.QUAKE_LINES);
+    } else if (it.id === 'silence') {
+      sound.hush();
+      refill();
+      state.spell = 'silence';
+      this.hud.say(story.SILENCE_LINES);
     } else if (it.id === 'boots' || it.id === 'chain') {
       sound.treasure();
       refill();
@@ -1048,8 +1164,8 @@ export class StageScene extends Phaser.Scene {
     if (p.invulnerable > 0 || p.dead) return;
     const me = new Phaser.Geom.Rectangle(p.body.x + 3, p.body.y + 4, p.body.width - 6, p.body.height - 6);
     const hits = Phaser.Geom.Intersects.RectangleToRectangle;
-    const foe = this.enemies.find((e) => (e.harmful && hits(me, new Phaser.Geom.Rectangle(e.body.x + 4, e.body.y + 4, e.body.width - 8, e.body.height - 4)))
-      || (e.alive && e.hazards().some((h) => hits(me, h))));
+    const foe = this.enemies.find((e) => (this.silent <= 0 || e.isBoss) && ((e.harmful && hits(me, new Phaser.Geom.Rectangle(e.body.x + 4, e.body.y + 4, e.body.width - 8, e.body.height - 4)))
+      || (e.alive && e.hazards().some((h) => hits(me, h)))));
     if (foe && p.damage(foe.x)) this.afterDamage();
   }
 
@@ -1068,7 +1184,8 @@ export class StageScene extends Phaser.Scene {
   private checkFall() {
     const p = this.player;
     const thorn = [-7, 7].some((d) => this.grid.at(p.x + d, p.feet - 7) === THORN);
-    if (!thorn && p.feet < this.worldH + 80) return;
+    const vent = this.silent <= 0 && this.vents.some((v) => v.active && Phaser.Geom.Rectangle.Overlaps(v.area, new Phaser.Geom.Rectangle(p.x - 8, p.feet - 38, 16, 34)));
+    if (!thorn && !vent && p.feet < this.worldH + 80) return;
     this.crash();
   }
 
@@ -1096,6 +1213,7 @@ export class StageScene extends Phaser.Scene {
   private rememberSafeSpot() {
     const p = this.player;
     if (!p.onGround || this.leaving || p.ride) return;
+    if (this.vents.some((v) => p.x > v.area.x - 24 && p.x < v.area.right + 24 && p.feet > v.area.y && p.feet < v.area.bottom + 40)) return;
     const firm = [-TILE, 0, TILE].every((d) => this.grid.at(p.x + d, p.feet + 6) === SOLID && this.grid.at(p.x + d, p.feet - 7) !== THORN);
     if (firm) this.safe = { x: p.x, y: p.feet };
   }
@@ -1149,6 +1267,16 @@ export class StageScene extends Phaser.Scene {
     if (this.winds.length) {
       const view = new Phaser.Geom.Rectangle(this.cam.x - 40, this.cam.y - 40, VIEW_W + 80, VIEW_H + 80);
       this.winds.forEach((w) => w.draw(g, view));
+    }
+    if (this.pools.length || this.vents.length || this.phantoms.length) {
+      const view = new Phaser.Geom.Rectangle(this.cam.x - 20, this.cam.y - 20, VIEW_W + 40, VIEW_H + 40);
+      this.phantoms.forEach((f) => f.draw(g, this.clock, this.silent > 0));
+      this.vents.forEach((v) => v.draw(g, this.clock, this.silent > 0));
+      this.pools.forEach((q) => q.draw(g, view));
+    }
+    if (this.silent > 0) {
+      const a = Math.min(1, this.silent / 500);
+      g.fillStyle(0x2a3050, 0.3 * a).fillRect(this.cam.x - 40, this.cam.y - 40, VIEW_W + 80, VIEW_H + 80);
     }
     this.drawDarkness();
   }
@@ -1241,7 +1369,12 @@ export class StageScene extends Phaser.Scene {
     for (const s of this.shots) {
       const d = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / d, uy = s.vy / d;
       const at = (al: number, si: number) => ({ x: s.x + ux * al - uy * si, y: s.y + uy * al + ux * si });
-      if (s.kind === 'arrow') {
+      if (s.kind === 'note') {
+        const y = s.y + Math.sin(this.clock / 90 + s.vx) * 2;
+        g.fillStyle(0xffc4da, 0.3).fillCircle(s.x, y, 15);
+        g.fillStyle(0x16242c).fillEllipse(s.x - 2, y + 4, 17, 13).fillRect(s.x + 2, y - 17, 7, 21).fillTriangle(s.x + 5, y - 18, s.x + 17, y - 9, s.x + 5, y - 7);
+        g.fillStyle(0xff9ac0).fillEllipse(s.x - 2, y + 4, 12, 8.5).fillRect(s.x + 4, y - 15, 3, 18).fillTriangle(s.x + 6, y - 15, s.x + 13, y - 10, s.x + 6, y - 9.5);
+      } else if (s.kind === 'arrow') {
         const a = at(-24, 0), b = at(9, 0);
         g.lineStyle(6, 0x16242c).lineBetween(a.x, a.y, b.x, b.y).lineStyle(3, 0xe9dcc0).lineBetween(a.x, a.y, b.x, b.y);
         g.fillStyle(0x16242c).fillPoints([at(5, -6), at(19, 0), at(5, 6)], true).fillStyle(0xff9a5a).fillPoints([at(7, -3.5), at(15, 0), at(7, 3.5)], true);
@@ -1326,6 +1459,10 @@ export class StageScene extends Phaser.Scene {
       speedX: { min: -190, max: 190 }, speedY: { min: -300, max: -60 }, gravityY: 900, scale: { start: 0.34, end: 0.1 },
       lifespan: { min: 380, max: 700 }, tint: [this.theme.stone, this.theme.soil], emitting: false,
     }).setDepth(29);
+    this.bubbles = this.add.particles(0, 0, 'dot', {
+      speedX: { min: -60, max: 60 }, speedY: { min: -90, max: 10 }, gravityY: -120, scale: { start: 0.2, end: 0.05 }, alpha: { start: 0.7, end: 0 },
+      lifespan: { min: 380, max: 800 }, tint: 0xd9f4f1, emitting: false,
+    }).setDepth(32);
     this.dust = this.add.particles(0, 0, 'dot', {
       speedX: { min: -90, max: 90 }, speedY: { min: -50, max: -5 }, scale: { start: 0.24, end: 0 },
       alpha: { start: 0.7, end: 0 }, lifespan: 340, tint: 0xd8d2b4, emitting: false,

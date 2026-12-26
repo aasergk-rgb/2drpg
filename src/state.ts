@@ -4,7 +4,8 @@ import { armorOf, weaponOf } from './gear';
 
 export type Stat = 'life' | 'sword' | 'magic';
 
-export type Spell = 'echo' | 'quake';
+export type Spell = 'echo' | 'quake' | 'silence';
+export const SPELL_NAMES: Record<Spell, [string, string]> = { echo: ['響弾', '響'], quake: ['震波', '震'], silence: ['静寂', '静'] };
 
 export interface Place { area: string; x: number; y: number }
 
@@ -74,6 +75,12 @@ export function save() {
 export const has = (flag: string) => state.flags.includes(flag);
 export function setFlag(flag: string) {
   if (!has(flag)) state.flags.push(flag);
+  save();
+}
+/** 水位のように、行ったり来たりする状態を切り替える */
+export function flipFlag(flag: string) {
+  if (has(flag)) state.flags = state.flags.filter((f) => f !== flag);
+  else state.flags.push(flag);
   save();
 }
 const countFlags = (prefix: string) => state.flags.filter((f) => f.startsWith(prefix)).length;

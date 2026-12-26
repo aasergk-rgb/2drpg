@@ -1,6 +1,8 @@
 import { TILE } from './config';
 import * as story from './story';
 import { HINTS, type Lines } from './story';
+import type { PhantomDef, VentDef } from './phantom';
+import type { PoolDef } from './water';
 import type { WindDef } from './wind';
 import { has } from './state';
 
@@ -33,11 +35,11 @@ export class Grid {
   at(px: number, py: number) { return this.cells[Math.floor(py / TILE)]?.[Math.floor(px / TILE)] ?? EMPTY; }
 }
 
-export type EnemyKind = 'slime' | 'bat' | 'boar' | 'stag' | 'skeleton' | 'bug' | 'golem' | 'forge' | 'harpy' | 'sprite' | 'archer' | 'sylphe';
+export type EnemyKind = 'slime' | 'bat' | 'boar' | 'stag' | 'skeleton' | 'bug' | 'golem' | 'forge' | 'harpy' | 'sprite' | 'archer' | 'sylphe' | 'soldier' | 'mirror' | 'serpent' | 'choir';
 export interface Spot { x: number; row: number }
 export interface Exit { side: 'left' | 'right'; to: string; at: Spot }
-export interface Trigger { flag: string; from: number; to: number; minRow?: number; lines: Lines; when?: () => boolean }
-export type DecorKind = 'house' | 'workshop' | 'lamp' | 'trunk' | 'shrine' | 'fence' | 'minedoor' | 'beam' | 'lantern' | 'crystal' | 'furnace' | 'stairs' | 'flag' | 'nest';
+export interface Trigger { flag: string; from: number; to: number; minRow?: number; maxRow?: number; lines: Lines; when?: () => boolean }
+export type DecorKind = 'house' | 'workshop' | 'lamp' | 'trunk' | 'shrine' | 'fence' | 'minedoor' | 'beam' | 'lantern' | 'crystal' | 'furnace' | 'stairs' | 'flag' | 'nest' | 'pillar' | 'arch' | 'boat';
 export interface Rect { x0: number; x1: number; y0: number; y1: number }
 export interface BossDef { kind: EnemyKind; title: string; flag: string; intro: Lines; end: Lines; wakeAt: number }
 
@@ -70,11 +72,17 @@ export interface AreaDef {
   crumbles: { x0: number; x1: number; row: number }[];
   /** 共鳴鎖で飛びつく輪 */
   rings: Spot[];
+  /** 水位の変わる水。同じ id のものは一緒に動く。水門の鐘は chimes に tide:ID で置く */
+  pools: PoolDef[];
+  /** 現れては消える足場 */
+  phantoms: PhantomDef[];
+  /** 「静寂」で止める噴霧。on と off があれば、吹いたりやんだりする */
+  vents: VentDef[];
   boss?: BossDef;
   decor: (Spot & { kind: DecorKind; tint?: number })[];
 }
 
-export type ThemeName = 'night' | 'dawn' | 'forest' | 'deep' | 'canopy' | 'dusk' | 'mine' | 'foundry' | 'forge' | 'cliff' | 'ridge' | 'storm';
+export type ThemeName = 'night' | 'dawn' | 'forest' | 'deep' | 'canopy' | 'dusk' | 'mine' | 'foundry' | 'forge' | 'cliff' | 'ridge' | 'storm' | 'sunken' | 'avenue' | 'sanctum';
 export interface Theme {
   sky: [number, number]; sun: number; far: number; mid: number; near: number; fog: number;
   soil: number; deep: number; stone: number; grass: number; tip: number;
@@ -84,6 +92,8 @@ export interface Theme {
   lava?: boolean;
   /** 背景を森ではなく岩の峰にする */
   peaks?: boolean;
+  /** 背景を沈んだ都の家並みにする */
+  ruins?: boolean;
 }
 export const THEMES: Record<ThemeName, Theme> = {
   night: { sky: [0x1c2f4a, 0x5d7f8f], sun: 0xe8eef0, far: 0x3f5c70, mid: 0x33505f, near: 0x263f4d, fog: 0.22, soil: 0x3b4650, deep: 0x2b353f, stone: 0x4c5963, grass: 0x4a7a6b, tip: 0x6b9c82 },
@@ -97,10 +107,13 @@ export const THEMES: Record<ThemeName, Theme> = {
   cliff: { sky: [0x5a9cb8, 0xe6ecd8], sun: 0xfff6d8, far: 0xa5bfc4, mid: 0x86a8ae, near: 0x688c94, fog: 0.13, soil: 0x7d7264, deep: 0x5f574e, stone: 0x958975, grass: 0x86a860, tip: 0xbccf82, peaks: true },
   ridge: { sky: [0x4c7ea8, 0xf3d9a8], sun: 0xfff0c4, far: 0xa3aebd, mid: 0x8394a8, near: 0x637890, fog: 0.13, soil: 0x74686a, deep: 0x574e54, stone: 0x8d7f7c, grass: 0x98a45c, tip: 0xcfc67c, peaks: true },
   storm: { sky: [0x2c3456, 0x9a8fa8], sun: 0xe4dcec, far: 0x6d6f8c, mid: 0x545a7a, near: 0x414868, fog: 0.11, soil: 0x565468, deep: 0x403f52, stone: 0x6c6a7e, grass: 0x6f8f86, tip: 0xa3bda6, peaks: true },
+  sunken: { sky: [0x1f5468, 0x9fd0c4], sun: 0xe9fbf0, far: 0x5f9aa2, mid: 0x46808c, near: 0x336773, fog: 0.16, soil: 0x5b7078, deep: 0x44565f, stone: 0x748b93, grass: 0x4f9a88, tip: 0x8ccdb0, ruins: true },
+  avenue: { sky: [0x263a63, 0xa9b4d6], sun: 0xf0f0ff, far: 0x7286ae, mid: 0x586c96, near: 0x42547c, fog: 0.17, soil: 0x5f6680, deep: 0x474d64, stone: 0x7a829e, grass: 0x6a8aa0, tip: 0xa9c8d2, ruins: true },
+  sanctum: { sky: [0x2a2446, 0x9c86a4], sun: 0xffe9c8, far: 0x6c5f86, mid: 0x54496e, near: 0x3f3658, fog: 0.13, soil: 0x5c556e, deep: 0x453f55, stone: 0x776f8c, grass: 0x7d7a96, tip: 0xc2b0b8, ruins: true },
   dusk: { sky: [0x3a2f55, 0xd9826b], sun: 0xffd9a8, far: 0x6d5570, mid: 0x553f5c, near: 0x3a2d48, fog: 0.16, soil: 0x45394a, deep: 0x322a38, stone: 0x5a4b5e, grass: 0x6d8a52, tip: 0xa0b463 },
 };
 
-const none = { bells: [], enemies: [], items: [], gates: [], chimes: [], mushrooms: [], signs: [], triggers: [], decor: [], cracks: [], rails: [], rocks: [], notes: [], doors: [], winds: [], crumbles: [], rings: [] };
+const none = { bells: [], enemies: [], items: [], gates: [], chimes: [], mushrooms: [], signs: [], triggers: [], decor: [], cracks: [], rails: [], rocks: [], notes: [], doors: [], winds: [], crumbles: [], rings: [], pools: [], phantoms: [], vents: [] };
 
 const village: AreaDef = {
   ...none,
@@ -462,6 +475,7 @@ const arena2: AreaDef = {
 
 const cliff1: AreaDef = {
   ...none,
+  doors: [{ x: 4, row: 24, to: 'city1', at: { x: 2, row: 19 }, label: '小舟で水底の旧都へ', when: () => has('ch3') }],
   id: 'cliff1', name: '風哭きの断崖', theme: () => 'cliff', cols: 142, rows: 34,
   build(g) {
     g.ground(0, 20, 24);
@@ -495,7 +509,7 @@ const cliff1: AreaDef = {
     { flag: 'hint:boots', from: 111, to: 113, lines: HINTS.boots, when: () => has('boots') },
   ],
   decor: [
-    { kind: 'flag', x: 22 - 3, row: 24 }, { kind: 'flag', x: 26, row: 23 }, { kind: 'house', x: 13, row: 24, tint: 0x5f8f88 }, { kind: 'flag', x: 58, row: 20, tint: 0x3fa09a },
+    { kind: 'boat', x: 4, row: 24 }, { kind: 'flag', x: 22 - 3, row: 24 }, { kind: 'flag', x: 26, row: 23 }, { kind: 'house', x: 13, row: 24, tint: 0x5f8f88 }, { kind: 'flag', x: 58, row: 20, tint: 0x3fa09a },
     { kind: 'lamp', x: 80, row: 19 }, { kind: 'shrine', x: 107, row: 14 }, { kind: 'flag', x: 95, row: 14 }, { kind: 'flag', x: 117, row: 8, tint: 0x3fa09a }, { kind: 'lamp', x: 136, row: 7 },
   ],
 };
@@ -602,7 +616,151 @@ const arena3: AreaDef = {
   boss: { kind: 'sylphe', title: '嵐鳥シルフェ', flag: 'boss3', intro: story.BOSS3_INTRO, end: story.BOSS3_END, wakeAt: 9 },
 };
 
-export const AREAS: Record<string, AreaDef> = { village, forest1, forest2, forest3, arena, mine1, mine2, mine3, arena2, cliff1, cliff2, cliff3, arena3 };
+// --- 第4章 水底の旧都 ---
+
+const city1: AreaDef = {
+  ...none,
+  id: 'city1', name: '旧都の水門', theme: () => 'sunken', cols: 150, rows: 36,
+  build(g) {
+    g.ground(0, 21, 19);
+    g.ground(22, 24, 15);
+    g.ground(25, 60, 32);
+    g.fill(33, 35, 28, 31);
+    g.ledge(40, 43, 11);
+    g.ground(61, 84, 14);
+    g.ground(85, 118, 32);
+    g.ledge(90, 92, 11);
+    g.ledge(88, 90, 18);
+    g.ledge(94, 96, 22);
+    g.ledge(88, 90, 26);
+    g.ground(119, 149, 10);
+    g.fill(147, 149, 0, 9);
+    g.dig(119, 149, 26, 28);
+  },
+  exits: [{ side: 'left', to: 'cliff1', at: { x: 6, row: 24 } }, { side: 'right', to: 'city2', at: { x: 2, row: 22 } }],
+  bells: [{ id: 's1a', name: '旧都の水門・船着き場', x: 6, row: 19 }, { id: 's1b', name: '旧都の水門・水路の上', x: 65, row: 14 }],
+  enemies: [
+    { kind: 'soldier', x: 17, row: 19 }, { kind: 'serpent', x: 42, row: 30 }, { kind: 'soldier', x: 73, row: 14 }, { kind: 'soldier', x: 81, row: 14 },
+    { kind: 'serpent', x: 99, row: 20 }, { kind: 'serpent', x: 111, row: 25 }, { kind: 'soldier', x: 128, row: 29 }, { kind: 'soldier', x: 140, row: 29 },
+  ],
+  items: [{ id: 'heart:s1', x: 42, row: 11 }, { id: 'voice:s1a', x: 131, row: 10 }, { id: 'gold:s1', x: 142, row: 10 }],
+  pools: [
+    { id: 's1', x0: 25, x1: 60, bottom: 32, high: 16, low: 27, full: false },
+    { id: 's2', x0: 85, x1: 118, bottom: 32, high: 15, low: 29, full: true },
+    { id: 's2', x0: 119, x1: 149, bottom: 29, high: 26, low: 29, full: true },
+  ],
+  gates: [{ id: 'gate:s1', x: 119, top: 26, bottom: 28 }],
+  chimes: [{ x: 53, row: 29, gate: 'tide:s1' }, { x: 91, row: 9, gate: 'tide:s2' }, { x: 104, row: 25, gate: 'gate:s1' }],
+  triggers: [
+    { flag: 'hint:soldier', from: 9, to: 14, lines: HINTS.soldier },
+    { flag: 'hint:water', from: 22, to: 25, lines: HINTS.water },
+    { flag: 'hint:tide', from: 61, to: 64, lines: HINTS.tide },
+    { flag: 'hint:drain', from: 82, to: 84, lines: HINTS.drain, when: () => !has('gate:s1') },
+  ],
+  decor: [
+    { kind: 'boat', x: 2, row: 19 }, { kind: 'arch', x: 12, row: 19 }, { kind: 'pillar', x: 20, row: 19 }, { kind: 'pillar', x: 30, row: 32 }, { kind: 'pillar', x: 46, row: 32 }, { kind: 'pillar', x: 58, row: 32 },
+    { kind: 'lamp', x: 62, row: 14 }, { kind: 'arch', x: 70, row: 14 }, { kind: 'pillar', x: 77, row: 14 }, { kind: 'lamp', x: 83, row: 14 },
+    { kind: 'pillar', x: 98, row: 32 }, { kind: 'pillar', x: 112, row: 32 }, { kind: 'pillar', x: 124, row: 10 }, { kind: 'arch', x: 136, row: 10 },
+    { kind: 'lantern', x: 122, row: 29 }, { kind: 'lantern', x: 134, row: 29 }, { kind: 'lantern', x: 146, row: 29 },
+  ],
+};
+
+const city2: AreaDef = {
+  ...none,
+  id: 'city2', name: '沈んだ大通り', theme: () => 'avenue', cols: 160, rows: 34,
+  build(g) {
+    g.ground(0, 20, 22);
+    g.ground(46, 70, 20);
+    // 噴霧の回廊。屋根の先は壁でふさがっている
+    g.ground(71, 100, 20);
+    g.fill(71, 100, 8, 15);
+    g.fill(99, 100, 0, 15);
+    g.ground(119, 159, 18);
+    g.ledge(146, 149, 9);
+  },
+  exits: [{ side: 'left', to: 'city1', at: { x: 147, row: 29 } }, { side: 'right', to: 'city3', at: { x: 2, row: 24 } }],
+  bells: [{ id: 's2a', name: '沈んだ大通り・西門', x: 6, row: 22 }, { id: 's2b', name: '沈んだ大通り・祠の前', x: 50, row: 20 }, { id: 's2c', name: '沈んだ大通り・東門', x: 123, row: 18 }],
+  enemies: [
+    { kind: 'soldier', x: 15, row: 22 }, { kind: 'mirror', x: 59, row: 20 }, { kind: 'soldier', x: 83, row: 20 }, { kind: 'soldier', x: 96, row: 20 },
+    { kind: 'mirror', x: 133, row: 18 }, { kind: 'archer', x: 141, row: 18 }, { kind: 'soldier', x: 153, row: 18 },
+  ],
+  items: [{ id: 'silence', x: 66, row: 20 }, { id: 'gold:s2', x: 95, row: 8 }, { id: 'voice:s2a', x: 148, row: 9 }],
+  // 手前の橋は、消える順に追いかけて渡れる。奥の橋は一斉に消えるので、静寂で止める
+  phantoms: [
+    { x0: 23, x1: 26, row: 21, on: 2300, off: 1300 }, { x0: 30, x1: 32, row: 20, on: 2300, off: 1300, phase: 2900 },
+    { x0: 36, x1: 38, row: 19, on: 2300, off: 1300, phase: 2200 }, { x0: 42, x1: 43, row: 19, on: 2300, off: 1300, phase: 1500 },
+    { x0: 103, x1: 105, row: 19, on: 1050, off: 1350 }, { x0: 109, x1: 111, row: 18, on: 1050, off: 1350 }, { x0: 115, x1: 116, row: 17, on: 1050, off: 1350 },
+  ],
+  vents: [{ x0: 74, x1: 79, y0: 16, y1: 19 }, { x0: 87, x1: 93, y0: 16, y1: 19 }],
+  rings: [{ x: 66, row: 10 }, { x: 143, row: 11 }],
+  notes: [{ x: 127, row: 18, label: '石碑を読む', lines: story.NOTES.s2 }],
+  triggers: [
+    { flag: 'hint:phantom', from: 17, to: 20, lines: HINTS.phantom },
+    { flag: 'hint:mirror', from: 52, to: 55, lines: HINTS.mirror },
+    { flag: 'hint:vent', from: 70, to: 72, lines: HINTS.vent, when: () => has('silence') },
+    { flag: 'hint:still', from: 98, to: 100, lines: HINTS.still },
+  ],
+  decor: [
+    { kind: 'arch', x: 11, row: 22 }, { kind: 'pillar', x: 19, row: 22 }, { kind: 'lamp', x: 47, row: 20 }, { kind: 'pillar', x: 54, row: 20 }, { kind: 'shrine', x: 66, row: 20 },
+    { kind: 'lantern', x: 82, row: 20 }, { kind: 'lantern', x: 98, row: 20 }, { kind: 'pillar', x: 120, row: 18 }, { kind: 'arch', x: 130, row: 18 },
+    { kind: 'pillar', x: 138, row: 18 }, { kind: 'lamp', x: 151, row: 18 }, { kind: 'arch', x: 156, row: 18 },
+  ],
+};
+
+const city3: AreaDef = {
+  ...none,
+  id: 'city3', name: '鋳鐘の聖堂', theme: () => 'sanctum', cols: 100, rows: 46,
+  build(g) {
+    g.ground(0, 30, 24);
+    g.ledge(8, 11, 14);
+    g.ground(31, 60, 42);
+    g.ground(61, 99, 16);
+    g.dig(61, 71, 38, 41);
+    g.dig(69, 71, 34, 37);
+    g.dig(19, 30, 38, 41);
+    g.ledge(89, 92, 5);
+  },
+  exits: [{ side: 'left', to: 'city2', at: { x: 157, row: 18 } }, { side: 'right', to: 'arena4', at: { x: 3, row: 16 } }],
+  bells: [{ id: 's3a', name: '鋳鐘の聖堂・入口', x: 5, row: 24 }, { id: 's3b', name: '鋳鐘の聖堂・始まりの炉', x: 65, row: 16 }, { id: 's3c', name: '鋳鐘の聖堂・合唱の間の前', x: 95, row: 16 }],
+  enemies: [
+    { kind: 'soldier', x: 15, row: 24 }, { kind: 'mirror', x: 25, row: 24 }, { kind: 'serpent', x: 40, row: 40 }, { kind: 'serpent', x: 52, row: 40 }, { kind: 'mirror', x: 86, row: 16 },
+  ],
+  items: [{ id: 'heart:s3', x: 21, row: 42 }, { id: 'voice:s3b', x: 9, row: 14 }, { id: 'voice:s3a', x: 90, row: 5 }],
+  cracks: [{ id: 'crack:s3', x0: 29, x1: 30, y0: 38, y1: 41 }],
+  pools: [
+    { id: 's3', x0: 31, x1: 60, bottom: 42, high: 24, low: 37, full: false },
+    { id: 's3x', x0: 61, x1: 68, bottom: 42, high: 38, low: 38, full: true }, { id: 's3x', x0: 69, x1: 71, bottom: 42, high: 34, low: 34, full: true }, { id: 's3x', x0: 19, x1: 30, bottom: 42, high: 38, low: 38, full: true },
+  ],
+  chimes: [{ x: 70, row: 35, gate: 'tide:s3' }],
+  phantoms: [{ x0: 54, x1: 57, row: 20, on: 1900, off: 1300 }],
+  vents: [{ x0: 63, x1: 67, y0: 38, y1: 41 }],
+  rings: [{ x: 15, row: 17 }, { x: 85, row: 9 }],
+  triggers: [
+    { flag: 'hint:deep', from: 27, to: 30, lines: HINTS.deep, when: () => !has('tide:s3') },
+    { flag: 'truth', from: 69, to: 82, maxRow: 16, lines: story.TRUTH },
+    { flag: 'hint:choir', from: 92, to: 98, lines: HINTS.choir, when: () => !has('boss4') },
+  ],
+  decor: [
+    { kind: 'arch', x: 11, row: 24 }, { kind: 'pillar', x: 21, row: 24 }, { kind: 'pillar', x: 34, row: 42 }, { kind: 'pillar', x: 46, row: 42 }, { kind: 'pillar', x: 58, row: 42 },
+    { kind: 'lamp', x: 62, row: 16 }, { kind: 'furnace', x: 72, row: 16 }, { kind: 'pillar', x: 80, row: 16 }, { kind: 'lamp', x: 88, row: 16 }, { kind: 'arch', x: 97, row: 16 },
+  ],
+};
+
+const arena4: AreaDef = {
+  ...none,
+  id: 'arena4', name: '合唱の間', theme: () => 'sanctum', cols: 36, rows: 20,
+  build(g) {
+    g.ground(0, 35, 16);
+    g.fill(0, 0, 0, 11);
+    g.fill(35, 35, 0, 15);
+  },
+  exits: [{ side: 'left', to: 'city3', at: { x: 97, row: 16 } }],
+  enemies: [{ kind: 'choir', x: 18, row: 16 }],
+  decor: [{ kind: 'pillar', x: 5, row: 16 }, { kind: 'pillar', x: 12, row: 16 }, { kind: 'pillar', x: 23, row: 16 }, { kind: 'pillar', x: 31, row: 16 }],
+  boss: { kind: 'choir', title: '声なき聖歌隊', flag: 'boss4', intro: story.BOSS4_INTRO, end: story.BOSS4_END, wakeAt: 9 },
+};
+
+export const AREAS: Record<string, AreaDef> = { village, forest1, forest2, forest3, arena, mine1, mine2, mine3, arena2, cliff1, cliff2, cliff3, arena3, city1, city2, city3, arena4 };
 /** ボスの霧を払う、広場に吊られた鐘 */
 export const ARENA_BELLS: Spot[] = [{ x: 9, row: 7 }, { x: 26, row: 7 }];
 

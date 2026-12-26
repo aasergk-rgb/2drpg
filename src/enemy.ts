@@ -7,7 +7,7 @@ export interface Target { x: number; feet: number; dead: boolean }
 export interface Blow { kind: 'sword' | 'echo' | 'quake' | 'blast' | 'chain'; damage: number; knockX: number; knockY: number; dir: number }
 
 /** 敵が放つ羽や矢。剣で払える */
-export interface Shot { x: number; y: number; vx: number; vy: number; left: number; kind: 'feather' | 'arrow' }
+export interface Shot { x: number; y: number; vx: number; vy: number; left: number; kind: 'feather' | 'arrow' | 'note' }
 
 /** 敵に共通する、体力・のけぞり・体力バーの扱い */
 export abstract class Enemy {
@@ -42,6 +42,8 @@ export abstract class Enemy {
   /** 触れると傷つく状態か */
   get harmful() { return this.alive; }
   get isBoss() { return false; }
+  /** 攻撃を防いだときに出す文字 */
+  get guardText() { return 'ガード'; }
   /** 地形や扉をすり抜けて飛ぶか */
   get flies() { return false; }
   /** 攻撃が当たる範囲 */
@@ -76,6 +78,9 @@ export abstract class Enemy {
     this.showHp -= dt;
     this.think(dt, target);
   }
+
+  /** 静寂で止まっている間の時間の進み。のけぞりの光だけを消していく */
+  still(dt: number) { this.flash -= dt; this.showHp -= dt; }
 
   draw() {
     if (!this.alive) return;

@@ -182,3 +182,25 @@ export const SYLPHE = {
   /** 飛ぶ高さ(床からの距離) */
   altitude: 236,
 };
+
+/** 水の中。沈むのが遅く、跳ぶボタンで何度でも水をかける */
+export const SWIM = { gravity: 620, sink: 175, run: 0.76, kick: 480, stroke: 335, leap: 600 };
+
+/** 静寂。小さな敵、弾、噴霧、幻の足場を数秒止める */
+export const SILENCE = { cost: 30, ms: 3400, castMs: 260 };
+
+export const SOLDIER = {
+  width: 30, height: 48, hp: 92, xp: 40, gold: 17, sight: 380, drift: 125, formMs: 520, slashMs: 170, restMs: 1250, reach: 66, gravity: 1300,
+};
+export const MIRROR = { width: 26, height: 46, hp: 105, xp: 48, gold: 20, sight: 420, readyMs: 330, slashMs: 170, restMs: 1050, reach: 70, gravity: 1500 };
+export const SERPENT = { width: 58, height: 26, hp: 74, xp: 38, gold: 16, sight: 330, telegraphMs: 520, dash: 430, dashMs: 620, restMs: 1300 };
+
+export const CHOIR = {
+  width: 44, height: 78, hp: 1900, xp: 620,
+  altitude: 252,
+  chargeMs: 3300,
+  /** 合唱を止めたあと、床まで降りてくる時間 */
+  revealMs: 4900,
+  pillarMs: 850,
+  pillarOnMs: 620,
+};

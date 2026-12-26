@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { AIR_SWING, BOOTS, CART, CHAIN, COMBO, ECHO, PLAYER, QUAKE, type Swing } from './config';
+import { AIR_SWING, BOOTS, CART, CHAIN, COMBO, ECHO, PLAYER, QUAKE, SILENCE, SWIM, type Swing } from './config';
 import type { Action, Controls } from './controls';
 import { armorOf } from './gear';
 import { sound } from './sound';
@@ -22,6 +22,10 @@ export class Player {
   onJump?: () => void;
   onCast?: () => void;
   onQuake?: () => void;
+  onSilence?: () => void;
+  onStroke?: () => void;
+  /** 水の中にいるときの、水面の高さ */
+  water?: number;
   /** トロッコに乗っている間の行き先 */
   ride?: { dir: 1 | -1; end: number };
 
@@ -93,6 +97,8 @@ export class Player {
       if (this.attack?.air) this.attack = undefined;
     }
     this.fallSpeed = this.body.velocity.y;
+    const wet = this.water !== undefined;
+    if (wet) this.airJumps = 1;
 
     this.coyote = this.grounded ? PLAYER.coyoteMs : this.coyote - dt;
     this.jumpBuffer = pressed.has('jump') ? PLAYER.jumpBufferMs : this.jumpBuffer - dt;
@@ -119,8 +125,9 @@ export class Player {
     const falling = this.body.velocity.y > 0;
     const lifted = this.wind.y < 0 && !this.quake;
     if (lifted && !this.hook && !this.cling) this.body.setVelocityY(approach(this.body.velocity.y, this.wind.y, 2300 * s));
-    this.body.setGravityY(lifted || this.hook || this.cling ? 0 : PLAYER.gravity * (falling ? PLAYER.fallGravity : 1));
+    this.body.setGravityY(lifted || this.hook || this.cling ? 0 : wet ? SWIM.gravity : PLAYER.gravity * (falling ? PLAYER.fallGravity : 1));
     if (this.body.velocity.y > PLAYER.maxFall && this.quake !== 'dive') this.body.setVelocityY(PLAYER.maxFall);
+    if (wet && !this.quake && !this.hook && this.body.velocity.y > SWIM.sink) this.body.setVelocityY(approach(this.body.velocity.y, SWIM.sink, 3600 * s));
     this.runPhase += Math.abs(this.body.velocity.x) * s * 0.055;
   }
 
@@ -128,7 +135,8 @@ export class Player {
     if (!has('resonance') || this.cooldown > 0) return;
     const quake = state.spell === 'quake' && has('quake');
     if (quake && this.ride) return;
-    const cost = quake ? QUAKE.cost : ECHO.cost;
+    const hush = state.spell === 'silence' && has('silence');
+    const cost = quake ? QUAKE.cost : hush ? SILENCE.cost : ECHO.cost;
     if (state.mp < cost) { sound.empty(); return; }
     // 剣の振り終わりからは、すぐ魔法につなげられる
     const a = this.attack;
@@ -141,6 +149,13 @@ export class Player {
       this.quakeTime = 0;
       this.jumping = false;
       this.squash = 1.15;
+      return;
+    }
+    if (hush) {
+      this.casting = SILENCE.castMs;
+      this.cooldown = 500;
+      this.squash = 0.85;
+      this.onSilence?.();
       return;
     }
     this.casting = ECHO.castMs;
@@ -243,13 +258,28 @@ export class Player {
     if (dir && !a) this.facing = dir > 0 ? 1 : -1;
     const accel = this.grounded ? (dir ? PLAYER.groundAccel : PLAYER.groundDecel) : PLAYER.airAccel;
     const drift = this.wind.x * (this.grounded ? 0.45 : 1);
-    this.body.setVelocityX(approach(this.body.velocity.x, dir * PLAYER.runSpeed + drift, accel * s));
+    this.body.setVelocityX(approach(this.body.velocity.x, dir * PLAYER.runSpeed * (this.water === undefined ? 1 : SWIM.run) + drift, accel * s));
   }
 
   private updateJump(controls: Controls, fresh: boolean) {
     // 振っている最中は跳べないが、振り終わりの隙はジャンプで消せる
     const a = this.attack;
     const locked = a && !a.air && a.time < a.swing.windup + a.swing.active;
+    if (this.water !== undefined && !this.ride) {
+      // 水をかいて浮く。水面近くからは、勢いよく跳び出せる
+      if (!fresh || locked) return;
+      const near = this.feet - this.water < 52;
+      this.jumpBuffer = 0;
+      this.coyote = 0;
+      this.jumping = false;
+      this.attack = undefined;
+      this.grounded = false;
+      this.squash = 1.15;
+      this.body.setVelocityY(near ? -SWIM.leap : this.body.blocked.down ? -SWIM.kick : -SWIM.stroke);
+      if (near) sound.splash(); else sound.stroke();
+      this.onStroke?.();
+      return;
+    }
     if (this.jumpBuffer > 0 && this.coyote > 0 && !locked) {
       this.attack = undefined;
       this.jumpBuffer = 0;

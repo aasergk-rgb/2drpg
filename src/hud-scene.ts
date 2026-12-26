@@ -4,7 +4,7 @@ import { ARMORS, WEAPONS } from './gear';
 import { TOUCH_BUTTONS, type Action, type Controls } from './controls';
 import { settings, toggle } from './settings';
 import { sound } from './sound';
-import { VOICE_TOTAL, has, maxHp, maxMp, playTime, save, state, voices, xpToNext } from './state';
+import { SPELL_NAMES, VOICE_TOTAL, has, maxHp, maxMp, playTime, save, state, voices, xpToNext } from './state';
 import { objective } from './story';
 import { FONT, INK, label } from './ui';
 
@@ -100,7 +100,7 @@ export class HudScene extends Phaser.Scene {
     this.drawBars();
     this.goal.setText(this.boss ? '' : `目的:${objective()}`);
     this.level.setText(`Lv ${state.level}`);
-    this.spell.setText(has('quake') ? (state.spell === 'quake' ? '震波' : '響弾') : '').setX(32 + maxMp() * 1.7);
+    this.spell.setText(has('quake') ? SPELL_NAMES[state.spell][0] : '').setX(32 + maxMp() * 1.7);
     this.gold.setText(has('ch1') || state.gold ? `${state.gold}` : '');
     this.menuButton.setVisible(!this.busy);
     this.hint.setText(!touch && this.prompt_ && !this.busy ? `E ${this.prompt_}` : '');
@@ -283,8 +283,11 @@ export class HudScene extends Phaser.Scene {
     const t = label(this, VIEW_W / 2, 128, text, 32, '#fff3cf').setAlpha(0).setDepth(60);
     this.tweens.add({ targets: t, alpha: 1, duration: 450, hold: 1500, yoyo: true, onComplete: () => t.destroy() });
   }
+  private lastToast?: Phaser.GameObjects.Text;
+  /** 短い知らせ。新しいものが来たら、前のものは消す */
   toast(text: string) {
-    const t = label(this, VIEW_W / 2, 176, text, 18, '#ffe3a0').setAlpha(0).setDepth(60);
+    if (this.lastToast?.active) { this.tweens.killTweensOf(this.lastToast); this.lastToast.destroy(); }
+    const t = this.lastToast = label(this, VIEW_W / 2, 176, text, 18, '#ffe3a0').setAlpha(0).setDepth(60);
     this.tweens.add({ targets: t, alpha: 1, y: 166, duration: 250, hold: 1500, yoyo: true, onComplete: () => t.destroy() });
   }
   prompt(text?: string) { this.prompt_ = text; }
@@ -320,7 +323,7 @@ export class HudScene extends Phaser.Scene {
     TOUCH_BUTTONS.forEach((b, i) => {
       const show = on && this.controls.enabled(b.action);
       this.padLabels[i].setVisible(show);
-      if (b.action === 'magic') this.padLabels[i].setText(state.spell === 'quake' ? '震' : '響');
+      if (b.action === 'magic') this.padLabels[i].setText(SPELL_NAMES[state.spell][1]);
       if (!show) return;
       const down = this.controls.isDown(b.action);
       g.fillStyle(down ? 0xffd872 : INK, down ? 0.5 : 0.35).fillCircle(b.x, b.y, b.r);
