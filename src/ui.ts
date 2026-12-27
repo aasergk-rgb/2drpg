@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import fontUrl from './assets/kaisei.woff2';
 import { RENDER_SCALE } from './config';
-import { chibiBack, chibiHead, chibiTorso, chibiWrap } from './chibi';
+import { chibiBack, chibiHead, chibiTorso, chibiWrap, gemEye } from './chibi';
 import { HERO, HERO_TUNIC, SCARF } from './hero';
 import { type Ctx, INK, css, dim, glow, line, lit, oval, rrect, shape, texture, vertical } from './paint';
 import { portrait } from './people';
@@ -36,24 +36,24 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
     c.translate(M, M);
     c.save();
     c.shadowColor = 'rgba(4,6,16,.7)'; c.shadowBlur = 26; c.shadowOffsetY = 10;
-    c.fillStyle = vertical(c, 0, h, [0, 'rgba(33,44,72,.97)'], [0.5, 'rgba(20,28,50,.97)'], [1, 'rgba(13,18,36,.98)']);
+    c.fillStyle = vertical(c, 0, h, [0, 'rgba(34,86,100,.97)'], [0.5, 'rgba(22,60,78,.97)'], [1, 'rgba(15,40,60,.98)']);
     const body = rrect(0, 0, w, h, 7);
     c.fill(body);
     c.restore();
     c.save();
     c.clip(body);
-    glow(c, w / 2, 0, w * 0.55, 0x7c98d8, 0.2, Math.min(120, h * 0.6));
+    glow(c, w / 2, 0, w * 0.55, 0x8fe0e0, 0.2, Math.min(120, h * 0.6));
     // うっすらと、響きの輪の地紋
     c.strokeStyle = 'rgba(190,205,255,.032)'; c.lineWidth = 1.6;
     for (let r = 26; r < w; r += 26) { c.beginPath(); c.arc(w / 2, h + 30, r, Math.PI, 0); c.stroke(); }
     c.restore();
-    c.strokeStyle = '#0a0e1c'; c.lineWidth = 5; c.stroke(body);
-    c.strokeStyle = goldLine(c, 0, h); c.lineWidth = 2.2; c.stroke(body);
+    c.strokeStyle = '#2a1512'; c.lineWidth = 7; c.stroke(body);
+    c.strokeStyle = goldLine(c, 0, h); c.lineWidth = 3.4; c.stroke(body);
     c.globalAlpha = 0.5; c.lineWidth = 0.8; c.stroke(rrect(6.5, 6.5, w - 13, h - 13, 3)); c.globalAlpha = 1;
     for (const [sx, sy, ox, oy] of [[1, 1, 0, 0], [-1, 1, w, 0], [1, -1, 0, h], [-1, -1, w, h]]) {
       c.save();
       c.translate(ox, oy); c.scale(sx, sy);
-      line(c, 'M4,32 C4,16 16,4 32,4 M4,32 C10,30 13,25 12,20 M32,4 C30,10 25,13 20,12', 0x0a0e1c, 4.4);
+      line(c, 'M4,32 C4,16 16,4 32,4 M4,32 C10,30 13,25 12,20 M32,4 C30,10 25,13 20,12', 0x2a1512, 4.4);
       line(c, 'M4,32 C4,16 16,4 32,4 M4,32 C10,30 13,25 12,20 M32,4 C30,10 25,13 20,12', 0xe8bf6c, 1.9);
       diamond(c, 8.5, 8.5, 5.4);
       c.restore();
@@ -102,7 +102,7 @@ export function heartArt(c: Ctx, full: boolean) {
   c.save(); c.shadowColor = 'rgba(6,8,20,.75)'; c.shadowBlur = 5; c.shadowOffsetY = 2; line(c, `${p}`, 0x120d1c, 4); c.restore();
   if (!full) { shape(c, p, 0x2b3148, { rim: 1.2, light: 0.1, ink: 1.2 }); line(c, p, 0x6a6f8a, 0.8, 0.8); return; }
   line(c, p, 0xe6b45a, 3);
-  shape(c, p, 0xd9303c, { rim: 2, ink: 1, light: 0.25, dark: 0.6, grad: [-12, 11] });
+  shape(c, p, 0xe8323c, { rim: 2, ink: 1, light: 0.25, dark: 0.6, grad: [-12, 11] });
   c.fillStyle = 'rgba(255,238,220,.9)'; c.fill(oval(-5.2, -4.6, 2.7, 1.6, -0.6));
   c.fillStyle = 'rgba(255,170,150,.6)'; c.fill(oval(5, -4.8, 2.6, 1.3, 0.5));
 }
@@ -117,22 +117,22 @@ export function icons(scene: Phaser.Scene) {
   at('ui-heart-off', 17, (c) => heartArt(c, false));
   at('ui-coin', 12, coinArt);
   at('ui-medal', 34, (c) => {
-    c.save(); c.shadowColor = 'rgba(6,8,20,.8)'; c.shadowBlur = 9; c.shadowOffsetY = 3; c.fillStyle = '#0d1224'; c.fill(oval(0, 0, 28)); c.restore();
+    c.save(); c.shadowColor = 'rgba(6,8,20,.8)'; c.shadowBlur = 9; c.shadowOffsetY = 3; c.fillStyle = '#2a1512'; c.fill(oval(0, 0, 28)); c.restore();
     for (let i = 0; i < 4; i++) { c.save(); c.rotate((i * Math.PI) / 2); diamond(c, 0, -28, 5); c.restore(); }
     c.fillStyle = goldLine(c, -28, 28); c.fill(oval(0, 0, 27));
-    c.fillStyle = '#0a0f1e'; c.fill(oval(0, 0, 24.6));
+    c.fillStyle = '#2a1512'; c.fill(oval(0, 0, 24.6));
     c.fillStyle = goldLine(c, 19, -19); c.fill(oval(0, 0, 18.6));
-    c.fillStyle = vertical(c, -18, 18, [0, '#33456f'], [1, '#121a33']); c.fill(oval(0, 0, 17.2));
+    c.fillStyle = vertical(c, -18, 18, [0, '#35879a'], [1, '#143f54']); c.fill(oval(0, 0, 17.2));
     glow(c, 0, -10, 15, 0x9db8ff, 0.3, 8);
   });
   at('ui-menu', 28, (c) => {
     c.save(); c.shadowColor = 'rgba(6,8,20,.7)'; c.shadowBlur = 8; c.shadowOffsetY = 2; c.fillStyle = goldLine(c, -20, 20); c.fill(oval(0, 0, 20)); c.restore();
-    c.fillStyle = vertical(c, -18, 18, [0, '#2c3c62'], [1, '#111830']); c.fill(oval(0, 0, 18.2));
+    c.fillStyle = vertical(c, -18, 18, [0, '#2f7a88'], [1, '#123c50']); c.fill(oval(0, 0, 18.2));
     for (const y of [-6, 0, 6]) line(c, `M-8,${y} H8`, 0xf6dc9c, 2.2);
   });
   at('ui-pack', 28, (c) => {
     c.save(); c.shadowColor = 'rgba(6,8,20,.7)'; c.shadowBlur = 8; c.shadowOffsetY = 2; c.fillStyle = goldLine(c, -20, 20); c.fill(oval(0, 0, 20)); c.restore();
-    c.fillStyle = vertical(c, -18, 18, [0, '#2c3c62'], [1, '#111830']); c.fill(oval(0, 0, 18.2));
+    c.fillStyle = vertical(c, -18, 18, [0, '#2f7a88'], [1, '#123c50']); c.fill(oval(0, 0, 18.2));
     line(c, 'M-4,-6 C-4,-12 4,-12 4,-6', 0xf6dc9c, 2);
     shape(c, 'M-8,-6 H8 C10.4,0 10.4,6 8.6,10 H-8.6 C-10.4,6 -10.4,0 -8,-6Z', 0xb47a46, { rim: 1.3 });
     shape(c, 'M-8.4,-6.4 H8.4 C9,-1 5,2 0,2 C-5,2 -9,-1 -8.4,-6.4Z', 0xcf9458, { rim: 1 });
@@ -168,9 +168,9 @@ export function faceKey(scene: Phaser.Scene, name: string) {
       c.save(); c.translate(-0.6, 23.4); c.scale(1.12, 1); chibiTorso(c, HERO_TUNIC.cloth); c.restore();
       c.save(); c.translate(-0.4, 9.2); chibiWrap(c, SCARF); c.restore();
       chibiHead(c, HERO);
-    } else { const k = look.small ? 3.9 : look.beard ? 3.1 : 3.4; c.scale(k, k); if (look.hood) c.translate(2, 0); if (look.beard) c.translate(0, -3); portrait(c, look); }
+    } else { const k = look.small ? 3.2 : look.beard ? 2.9 : 3; c.scale(k, k); c.translate(look.hood ? 3 : 2, look.beard ? 0 : 2); portrait(c, look); }
     c.restore();
-    c.strokeStyle = '#0a0e1c'; c.lineWidth = 5; c.stroke(frame);
+    c.strokeStyle = '#2a1512'; c.lineWidth = 5; c.stroke(frame);
     c.strokeStyle = goldLine(c, 0, S); c.lineWidth = 2.2; c.stroke(frame);
     c.strokeStyle = 'rgba(255,236,190,.28)'; c.lineWidth = 0.8; c.stroke(rrect(3.4, 3.4, S - 6.8, S - 6.8, 4));
     for (const [x, y] of [[0, 0], [S, 0], [0, S], [S, S]]) diamond(c, x, y, 5);
@@ -182,7 +182,7 @@ export function spirit(c: Ctx) {
   glow(c, 0, 0, 13, 0xffd060, 0.75);
   shape(c, 'M-1.4,-5.6 C-3.4,-10.6 1,-14 4.4,-12.6 C2,-11.6 1.4,-9 3,-5.6Z', 0xfff0b8, { rim: 0.6, ink: 0.3 });
   shape(c, 'M0,-7 C5.6,-7 7.4,-2.6 7,1.4 C6.4,5.6 3,7 0,7 C-3,7 -6.4,5.6 -7,1.4 C-7.4,-2.6 -5.6,-7 0,-7Z', 0xffedb0, { rim: 1.5, ink: 0.35, light: 0.95, dark: 0.24 });
-  for (const x of [-1.4, 4]) { c.fillStyle = '#4a2c1c'; c.fill(oval(x, 0, 1.1, 1.75)); c.fillStyle = '#fff'; c.fill(oval(x - 0.35, -0.7, 0.42, 0.55)); }
+  gemEye(c, -1.8, -0.4, 1.9, 0xc8742c, { side: -1 }); gemEye(c, 4.2, -0.4, 1.7, 0xc8742c);
   c.fillStyle = 'rgba(240,120,90,.45)'; c.fill(oval(-3.2, 2.2, 1.3, 0.8)); c.fill(oval(5.4, 2.2, 1.1, 0.8));
   line(c, 'M0.6,2.4 Q1.4,3.4 2.3,2.4', 0x7a3c24, 0.6);
 }

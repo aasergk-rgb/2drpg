@@ -1,7 +1,8 @@
 import { type Ctx, type Parts, css, dim, glow, line, lit, mix, oval, poly, rand, rrect, shape, vertical } from './paint';
 import { crest, ember, feathers } from './foes';
 import { melt } from './beasts';
-import { hairBack, head, type Face } from './people';
+import { chibiBack, chibiHead, gemEye } from './chibi';
+import type { Face } from './people';
 
 type Draw = (c: Ctx) => void;
 type Box = [number, number, number, number];
@@ -18,7 +19,7 @@ const shard = (c: Ctx, x: number, y: number, k: number, a = 0) => {
 };
 
 // --- 炉の巨人バルガ ---
-const IRON = 0x606978, SOOT = 0x454c5a, TRIM = 0xc99746;
+const IRON = 0x74829c, SOOT = 0x52607c, TRIM = 0xe3b252;
 const rivets = (c: Ctx, pts: [number, number][]) => { for (const [x, y] of pts) { c.fillStyle = css(0x20242e); c.fill(oval(x, y + 0.5, 2.5)); c.fillStyle = css(0x9aa4b2); c.fill(oval(x, y, 1.8)); c.fillStyle = css(0xe6ecf2); c.fill(oval(x - 0.6, y - 0.6, 0.6)); } };
 /** 叩いて延ばした鉄の板。錆とへこみを入れる */
 function plate(c: Ctx, p: Path2D | string, col: number, y0: number, y1: number, x0: number, x1: number, seed: number) {
@@ -88,7 +89,7 @@ export const FORGE_ART: Parts = {
 };
 
 // --- 嵐鳥シルフェ ---
-const STORM = 0x4f8fb4, PALE = 0xe6eeec;
+const STORM = 0x3f9ed2, PALE = 0xf4f8f0;
 const sylpheHead = (mood: 'calm' | 'rage' | 'tired' | 'sleep'): Draw => (c) => {
   // 冠羽
   for (const [a, l] of [[-2.8, 34], [-2.55, 40], [-2.3, 34]]) { c.save(); c.translate(-6, -8); c.rotate(a); shape(c, `M0,-3 C${l * 0.4},-6 ${l * 0.9},-3 ${l},0 C${l * 0.8},4 ${l * 0.3},4 0,3Z`, 0xe8a850, { rim: 1.2 }); line(c, `M3,0 H${l - 4}`, 0x9a5a28, 0.8, 0.6); c.restore(); }
@@ -99,10 +100,8 @@ const sylpheHead = (mood: 'calm' | 'rage' | 'tired' | 'sleep'): Draw => (c) => {
   shape(c, 'M12,-8 C22,-10 34,-4 39,6 C40,10 38,13 36,12 C32,6 24,4 13,5 C10,1 10,-4 12,-8Z', 0xeab043, { rim: 1.6, light: 0.7 }); line(c, 'M12,4.6 C22,3 30,5 35,10', 0x8a5a1c, 1); c.fillStyle = '#6a4418'; c.fill(oval(19, -3.6, 1.8, 1));
   if (mood === 'sleep') line(c, 'M0,-2 Q5,2 10,-2', 0x16242c, 2);
   else {
-    if (mood === 'rage') glow(c, 5, -3, 16, 0xff6a3a, 0.9);
-    const h = mood === 'tired' ? 2.4 : 5.2;
-    c.fillStyle = '#16202c'; c.fill(oval(5, -3, 5.8, h + 1.4)); c.fillStyle = mood === 'rage' ? '#ff7a3a' : '#ffd872'; c.fill(oval(5.6, -3, 4.2, h)); c.fillStyle = '#140f18'; c.fill(oval(6.4, -3, 1.7, h * 0.72)); c.fillStyle = '#fff'; c.fill(oval(4.4, -5, 1.2, Math.min(1.2, h * 0.4)));
-    line(c, mood === 'tired' ? 'M-3,-5 Q5,-7 12,-3' : 'M-4,-11 L13,-5.6', dim(STORM, 0.6), 2.6);
+    if (mood === 'tired') { gemEye(c, 5, -2, 6.6, 0xd89a2c, { tall: 0.7 }); line(c, 'M-3,-6 Q5,-8 12,-4', dim(STORM, 0.6), 2.4); }
+    else gemEye(c, 5, -2.6, 6.8, mood === 'rage' ? 0xff6a24 : 0xe0a02c, { brow: mood === 'rage' ? 0xff6a3a : 0 });
   }
 };
 export const SYLPHE_ART: Parts = {
@@ -129,13 +128,13 @@ export const SYLPHE_ART: Parts = {
 };
 
 // --- 声なき聖歌隊 ---
-const VEIL = 0x67799f;
+const VEIL = 0x7088cc;
 const singerFace = (mouth: number): Draw => (c) => {
   // 頭巾
   shape(c, 'M-17,12 C-22,-6 -14,-22 0,-23 C14,-22 22,-6 17,12 C10,18 -10,18 -17,12Z', VEIL, { rim: 2.4, light: 0.55 });
   c.fillStyle = '#28324e'; c.fill(oval(0, -0.6, 12.6, 14.8));
   shape(c, 'M-10.6,-3 C-11,-11 -5,-14 0,-14 C5,-14 11,-11 10.6,-3 C10,6 5,12 0,13 C-5,12 -10,6 -10.6,-3Z', 0xf5efe4, { rim: 1.7, dark: 0.26 });
-  line(c, 'M-8,-2 Q-5,0.8 -2,-1.4 M2,-1.4 Q5,0.8 8,-2', 0x3a3148, 1.4); line(c, 'M-7.6,-5.6 Q-5,-7 -2.4,-6 M2.4,-6 Q5,-7 7.6,-5.6', 0x8d84a0, 0.8);
+  line(c, 'M-8.6,-2.6 Q-5,1.8 -1.6,-1.8 M1.6,-1.8 Q5,1.8 8.6,-2.6', 0x3a2430, 1.8); c.fillStyle = 'rgba(250,120,110,.4)'; c.fill(oval(-6.6, 4, 2.4, 1.3)); c.fill(oval(6.6, 4, 2.4, 1.3)); line(c, 'M-7.6,-5.6 Q-5,-7 -2.4,-6 M2.4,-6 Q5,-7 7.6,-5.6', 0x8d84a0, 0.8);
   for (const x of [-5.4, 5.4]) { line(c, `M${x},1.4 q-0.6,3 0,5.6`, 0x86a8d8, 1.3, 0.75); }
   c.fillStyle = '#2c1a30';
   if (mouth) { c.fill(oval(0, 7, 2.6 + mouth * 0.5, 1.4 + mouth * 1.6)); c.fillStyle = '#a24a60'; c.fill(oval(0, 8 + mouth, 1.7, 0.7 + mouth * 0.4)); } else line(c, 'M-2.6,7 Q0,6.2 2.6,7', 0x3a2438, 1.1);
@@ -157,9 +156,14 @@ export const CHOIR_ART: Parts = {
 
 // --- 鐘守の長オルガ ---
 const OLGA_FACE: Face = { hair: 0xd9dde0, style: 'long', eye: 0x5f86b8, old: true, calm: true };
-const crown = (c: Ctx) => { shape(c, 'M-10.4,-7.6 C-4,-12 6,-11.6 10,-6.4 L9.4,-3.8 C5,-8.6 -4,-9 -10.8,-4.6Z', GOLD, { rim: 0.7, ink: 0.6 }); shape(c, 'M4,-9 L6,-14.6 L8.4,-8Z', GOLD, { rim: 0.6, ink: 0.6 }); c.fillStyle = '#7fd6e8'; c.fill(oval(6.2, -8.4, 1.3)); };
-const olgaHead = (shut: boolean, hurt: boolean): Draw => (c) => { c.scale(1.16, 1.16); head(c, OLGA_FACE, shut, hurt); crown(c); };
+const crown = (c: Ctx) => {
+  shape(c, 'M-12.4,-9 L-13.4,-17 L-8,-13 L-4,-20 L1,-14.4 L6,-19 L8,-12 L11.6,-14 L10.4,-6.6 C4,-10.6 -5,-12 -12.4,-9Z', GOLD, { rim: 1, ink: 0.7, light: 0.8 });
+  line(c, 'M-11.8,-10.6 C-5,-13.4 4,-12 10.4,-8.4', 0xfff0b8, 0.7, 0.8);
+  shape(c, oval(1.4, -13, 1.9, 2.2), 0x49b8ec, { rim: 0.5, ink: 0.5 }); c.fillStyle = '#fff'; c.fill(oval(0.8, -13.8, 0.6));
+};
+const olgaHead = (shut: boolean, hurt: boolean): Draw => (c) => { c.scale(1.12, 1.12); chibiHead(c, OLGA_FACE, shut, hurt); crown(c); };
 const olgaRobe = (col: number): Draw => (c) => {
+  c.scale(0.98, 0.8);
   shape(c, 'M-8,-46 C-11,-34 -15,-14 -19,0 C-10,3.6 10,3.6 19,0 C15,-14 11,-34 8,-46Z', col, { rim: 2.2, grad: [-48, 2] });
   line(c, 'M-6,-24 Q-10,-10 -12,-1 M7,-24 Q10,-12 12.6,-1 M-1,-22 Q-3,-10 -4,0', dim(col, 0.5), 1.1, 0.65);
   line(c, 'M-17.6,-5 C-8,-1.6 8,-1.6 17.6,-5', GOLD, 2.6);
@@ -169,10 +173,10 @@ const olgaRobe = (col: number): Draw => (c) => {
   shape(c, 'M-11,-46 C-5,-51 6,-51 11,-46 C14,-40 12,-34 9,-31.6 C2,-35 -5,-34.6 -11.6,-31 C-14,-36 -14,-41 -11,-46Z', lit(col, 0.1), { rim: 1.7 }); line(c, 'M-11.4,-32.4 C-4.6,-36 2,-36.4 9,-33', GOLD, 1.6);
 };
 export const OLGA_ART: Parts = {
-  cape: part([-32, -6, 10, 48], (c) => { shape(c, 'M5,-2 C-6,0 -10,12 -14,24 C-17,33 -21,39 -27,43 L-20,42 L-16,45 L-10,41.6 L-4,44 L1,41 C5,28 8,10 5,-2Z', 0x343b66, { rim: 2, grad: [-3, 45] }); line(c, 'M-2,5 C-8,18 -10,28 -18,40 M1,8 C-1,20 -2,30 -7,41', dim(0x343b66, 0.5), 1.2, 0.7); line(c, 'M-26,42.4 L-20,41 L-16,44 L-10,40.6 L-4,43 L1,40', GOLD, 1.1); }),
-  hair: part([-19, -18, 9, 32], (c) => { c.scale(1.16, 1.16); hairBack(c, OLGA_FACE); }),
-  robe: part([-23, -54, 23, 7], olgaRobe(0x4a5792)), rage: part([-23, -54, 23, 7], olgaRobe(0x64408a)),
-  head: part([-20, -24, 17, 16], olgaHead(false, false)), shut: part([-20, -24, 17, 16], olgaHead(true, false)), hurt: part([-20, -24, 17, 16], olgaHead(false, true)),
+  cape: part([-32, -6, 10, 48], (c) => { shape(c, 'M5,-2 C-6,0 -10,12 -14,24 C-17,33 -21,39 -27,43 L-20,42 L-16,45 L-10,41.6 L-4,44 L1,41 C5,28 8,10 5,-2Z', 0x7a2f4c, { rim: 2, grad: [-3, 45] }); line(c, 'M-2,5 C-8,18 -10,28 -18,40 M1,8 C-1,20 -2,30 -7,41', dim(0x7a2f4c, 0.5), 1.2, 0.7); line(c, 'M-26,42.4 L-20,41 L-16,44 L-10,40.6 L-4,43 L1,40', GOLD, 1.1); }),
+  hair: part([-23, -25, 22, 26], (c) => { c.scale(1.12, 1.12); chibiBack(c, OLGA_FACE); }),
+  robe: part([-23, -54, 23, 7], olgaRobe(0x3f5cb0)), rage: part([-23, -54, 23, 7], olgaRobe(0x7a44b0)),
+  head: part([-23, -28, 21, 14], olgaHead(false, false)), shut: part([-23, -28, 21, 14], olgaHead(true, false)), hurt: part([-23, -28, 21, 14], olgaHead(false, true)),
   arm: part([-9, -6, 9, 23], (c) => { shape(c, 'M-4.6,-2 C-6,5 -8,12 -7,16 C-3,18.6 4,18.4 7,15 C6.6,9 6,4 4.6,-2 C2,-5 -2,-5 -4.6,-2Z', 0x6a78b4, { rim: 1.6 }); line(c, 'M-6.6,14.4 C-3,17 4,16.6 6.6,13.8', GOLD, 1.5); shape(c, oval(0.4, 17.4, 3.4, 3), 0xf0cdaa, { rim: 0.9 }); }),
   staff: part([-24, -11, 48, 11], (c) => {
     shape(c, rrect(-22, -2.1, 62, 4.2, 2), 0x8d6643, { rim: 1, ink: 0.8 }); line(c, 'M-16,-2 l3,4 M-4,-2 l3,4 M8,-2 l3,4 M20,-2 l3,4', 0x5a3a28, 0.9, 0.7);
@@ -206,7 +210,7 @@ const crackArt = (open: boolean): Draw => (c) => {
   }
 };
 export const BELL_ART: Parts = {
-  body: part([-82, -78, 82, 70], bellBody(0xb98a45)), rage: part([-82, -78, 82, 70], bellBody(0xad6a56)),
+  body: part([-82, -78, 82, 70], bellBody(0xd8a04a)), rage: part([-82, -78, 82, 70], bellBody(0xd07454)),
   crack: part([-82, -78, 82, 74], crackArt(false)), open: part([-82, -78, 82, 74], crackArt(true)),
   loop: part([-28, -30, 28, 14], (c) => { for (const x of [-13, 13]) { line(c, `M${x},10 C${x * 1.9},-8 ${x * 0.9},-20 0,-20`, 0x1e1424, 13); line(c, `M${x},10 C${x * 1.9},-8 ${x * 0.9},-20 0,-20`, 0x9a6c36, 8.4); line(c, `M${x - 1.6},8 C${x * 1.9 - 1.6},-8 ${x * 0.9},-21.6 -1,-21.6`, 0xe8bd74, 1.8, 0.8); } shape(c, rrect(-8, -26, 16, 12, 4), 0xb98a45, { rim: 1.8 }); }),
   tongue: part([-18, -6, 18, 72], (c) => { line(c, 'M0,0 V48', 0x1e1424, 12); line(c, 'M0,0 V48', 0x80593a, 7.4); shape(c, oval(0, 54, 14, 13), 0x8a5f3c, { rim: 2.8 }); }),

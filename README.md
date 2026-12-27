@@ -40,7 +40,7 @@ npm run dev
 |---|---|
 | `src/config.ts` | 速度、ジャンプ、攻撃、敵、ボスの調整値。**手触りの調整はここ** |
 | `src/areas.ts` | エリアの地形、敵や宝の配置、色。**新しいエリアはここに足す** |
-| `src/chibi.ts` / `src/hero.ts` | 主人公の絵(頭、服、防具、剣、マント)と、装備ごとの色 |
+| `src/chibi.ts` / `src/hero.ts` | 人物に共通の顔・目・髪と、主人公の服、防具、剣、マント、装備ごとの色 |
 | `src/screen.ts` | 全画面、画面の向き、スマホの画面に合わせた広さ |
 | `src/story.ts` | せりふ、登場人物、目的の表示 |
 | `src/gear.ts` | 剣と防具の性能、値段 |
@@ -52,7 +52,7 @@ npm run dev
 | `src/hero.ts` / `src/people.ts` / `src/beasts.ts` / `src/wares.ts` | 主人公、村人と会話の顔、第1章の敵とボス、立て札などの絵 |
 | `src/foes.ts` / `src/giants.ts` | 第2章からの敵の絵、ボスと弾の絵 |
 | `src/pack.ts` | 持ち物と地図の画面。世界の地図での位置もここ |
-| `src/ground.ts` / `src/backdrop.ts` | 地形と飾りの絵、空・遠景・光・漂う粒 |
+| `src/ground.ts` / `src/backdrop.ts` | 地形と飾りの絵、空・雲・遠景(森、都、断崖、塔)・光・漂う粒 |
 | `src/enemy.ts` とその派生 | 敵の共通処理、`slime` `bat` `boar` `skeleton` `bug` `golem` `harpy` `sprite` `archer` `soldier` `mirror` `serpent`、ボスの `stag` `forge` `sylphe` `choir` |
 | `src/props.ts` / `src/bell.ts` | 扉、宝箱、きのこ、落石、トロッコ、鐘 |
 | `src/wind.ts` | 風、崩れる足場、鎖と輪の描画 |

@@ -17,6 +17,13 @@ export const css = (c: number, a = 1) => `rgba(${(c >> 16) & 255},${(c >> 8) & 2
 export const lit = (c: number, t: number) => mix(c, LIGHT, t);
 export const dim = (c: number, t: number) => mix(c, SHADOW, t);
 
+/** 色を鮮やかに、明るくする。up は明るさを引き上げる割合 */
+export const vivid = (c: number, sat: number, up: number) => {
+  const [r, g, b] = [(c >> 16) & 255, (c >> 8) & 255, c & 255], y = r * 0.3 + g * 0.59 + b * 0.11, top = y + (208 - y) * up;
+  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(top + (v - y) * sat * (top / Math.max(y, 1)) ** 0.5)));
+  return (ch(r) << 16) | (ch(g) << 8) | ch(b);
+};
+
 /** 位置から決まる疑似乱数。見た目が毎回同じになる */
 export const rand = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
@@ -42,6 +49,9 @@ export function glow(c: Ctx, x: number, y: number, rx: number, color: number, al
   c.restore();
 }
 
+/** 線の色。どの絵も、その色を濃くした温かい茶色で縁どる */
+export const outline = (color: number) => mix(dim(color, 0.7), 0x2c1614, 0.6);
+
 interface ShapeStyle {
   /** 縁の光と影の幅 */ rim?: number;
   /** 線の太さ。0 で線なし */ ink?: number;
@@ -51,7 +61,7 @@ interface ShapeStyle {
 }
 /** 陰影と細い色線のついた形を1つ描く。光は左上から当たる */
 export function shape(c: Ctx, d: string | Path2D, color: number, o: ShapeStyle = {}) {
-  const { rim = 1.4, ink = 0.9, light = 0.5, dark = 0.42, grad, edge = mix(dim(color, 0.62), INK, 0.45) } = o;
+  const { rim = 1.4, ink = 0.9, light = 0.5, dark = 0.42, grad, edge = outline(color) } = o;
   const p = typeof d === 'string' ? new Path2D(d) : d;
   c.save();
   c.lineJoin = c.lineCap = 'round';
@@ -222,47 +232,4 @@ export function knee(x1: number, y1: number, x2: number, y2: number, a: number, 
   const along = (a * a - b * b + d * d) / (2 * d), off = Math.sqrt(Math.max(0, a * a - along * along)) * bend;
   const ux = (x2 - x1) / d, uy = (y2 - y1) / d;
   return { x: x1 + ux * along + uy * off, y: y1 + uy * along - ux * off };
-}
-
-/** 図形の命令を、陰影をつけながら画像に描く。Graphics と同じ書き方で使える */
-export class Pen {
-  private color = 0;
-  private alpha = 1;
-  private stroke = { w: 1, c: 0, a: 1 };
-  constructor(readonly c: Ctx) {}
-
-  fillStyle(color: number, alpha = 1) { this.color = color; this.alpha = alpha; return this; }
-  lineStyle(w: number, c: number, a = 1) { this.stroke = { w, c, a }; return this; }
-  private fill(p: Path2D, y0: number, y1: number) {
-    const { c, color, alpha } = this;
-    if (color === INK) c.fillStyle = css(0x1a1f2c, 0.82 * alpha);
-    else if (alpha < 1 || y1 - y0 < 5) c.fillStyle = css(color, alpha);
-    else c.fillStyle = vertical(c, y0, y1, [0, css(lit(color, 0.2))], [0.3, css(color)], [1, css(dim(color, 0.36))]);
-    c.fill(p);
-    return this;
-  }
-  fillRect(x: number, y: number, w: number, h: number) { return this.fillRoundedRect(x, y, w, h, 1.2); }
-  fillRoundedRect(x: number, y: number, w: number, h: number, r: number) { return this.fill(rrect(x, y, w, h, r), y, y + h); }
-  fillPoints(pts: { x: number; y: number }[], _close = true) {
-    const ys = pts.map((p) => p.y);
-    return this.fill(poly(...pts.map((p) => [p.x, p.y] as [number, number])), Math.min(...ys), Math.max(...ys));
-  }
-  fillTriangle(a: number, b: number, c: number, d: number, e: number, f: number) { return this.fillPoints([{ x: a, y: b }, { x: c, y: d }, { x: e, y: f }]); }
-  fillEllipse(x: number, y: number, w: number, h: number) { return this.fill(oval(x, y, w / 2, h / 2), y - h / 2, y + h / 2); }
-  fillCircle(x: number, y: number, r: number) {
-    // 薄い円は灯り。ふちをぼかす
-    if (this.alpha < 0.35) { glow(this.c, x, y, r * 1.8, this.color, this.alpha * 2.6); return this; }
-    return this.fillEllipse(x, y, r * 2, r * 2);
-  }
-  lineBetween(x1: number, y1: number, x2: number, y2: number) {
-    const { c, stroke: s } = this;
-    c.lineCap = 'round';
-    c.strokeStyle = css(s.c, s.a);
-    c.lineWidth = s.w;
-    c.beginPath();
-    c.moveTo(x1, y1);
-    c.lineTo(x2, y2);
-    c.stroke();
-    return this;
-  }
 }

@@ -175,11 +175,11 @@ export class Olga extends Boss {
     const on = (x: number, y: number) => ({ x: x * Math.cos(rad) - y * Math.sin(rad), y: x * Math.sin(rad) + y * Math.cos(rad) + low });
     // 膝をつくと裾が広がる
     r.frame('robe', this.raged ? 'rage' : 'robe').put('robe', 0, 0, lean, 1 + low * 0.018, 1 - low * 0.018);
-    const sh = on(3, -42 - b), bk = on(-5, -45 - b), hd = on(1.5, -57 - b), nod = mode === 'stun' ? 16 : mode === 'rest' ? 12 : mode === 'toll' || mode === 'charge' ? -7 : lean * -0.2;
+    const sh = on(2, -31 - b), bk = on(-5, -36 - b), hd = on(1.5, -47 - b), nod = mode === 'stun' ? 16 : mode === 'rest' ? 12 : mode === 'toll' || mode === 'charge' ? -7 : lean * -0.2;
     r.put('cape', bk.x, bk.y, 3 + speed * 44 + Math.sin(clock / 240) * 4 + (air ? 9 : 0)).put('hair', hd.x, hd.y, nod + speed * 14);
     r.frame('head', mode === 'stun' ? 'hurt' : mode === 'sleep' || mode === 'charge' || clock % 3300 < 120 ? 'shut' : 'head').put('head', hd.x, hd.y, nod);
     const ang = mode === 'dash' ? 0.05 : mode === 'aim' ? -2.5 : mode === 'toll' || mode === 'charge' || mode === 'leap' ? -1.35 : mode === 'slam' ? 1.2 : mode === 'stun' ? 0.7 : -1.1;
-    const hx = sh.x + 7 + Math.cos(ang) * 7, hy = sh.y + 8 + Math.sin(ang) * 7, ex = hx + Math.cos(ang) * 41, ey = hy + Math.sin(ang) * 41;
+    const hx = sh.x + 10 + Math.cos(ang) * 7, hy = sh.y + 8 + Math.sin(ang) * 7, ex = hx + Math.cos(ang) * 41, ey = hy + Math.sin(ang) * 41;
     r.bone('arm', sh.x, sh.y, hx, hy, 17.4).put('staff', hx, hy, Phaser.Math.RadToDeg(ang));
     const ring = mode === 'toll' || mode === 'charge', sw = Math.sin(clock / (ring ? 55 : 260)) * (ring ? 26 : 8);
     r.put('bell', ex, ey, sw - (mode === 'dash' ? 24 : 0));

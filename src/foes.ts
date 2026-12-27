@@ -1,7 +1,11 @@
 import { type Ctx, type Parts, css, dim, glow, line, lit, mix, oval, poly, rand, rrect, shape, vertical } from './paint';
 import { melt } from './beasts';
+import { PALE, gemEye } from './chibi';
 
 type Draw = (c: Ctx) => void;
+/** 頭だけを大きく描いて、体つきを主人公にそろえる */
+const big = (k: number, d: Draw): Draw => (c) => { c.scale(k, k); d(c); };
+const wide = (k: number, b: [number, number, number, number]) => b.map((v) => v * k) as [number, number, number, number];
 const GOLD = 0xe9b850;
 
 /** 光る目 */
@@ -28,20 +32,22 @@ export function feathers(c: Ctx, col: number, L: number, n: number, a0: number, 
 }
 
 // --- 骸の鉱夫 ---
-const BONE = 0xe4d9be, RUST = 0x935a3c;
+const BONE = 0xf6ecd2, RUST = 0xb86a40;
 const bone = (L: number, w: number, col = BONE): Draw => (c) => shape(c,
   `M${-w},-0.8 C${-w * 1.5},-3.6 -0.4,-3.6 0,-1.8 C0.4,-3.6 ${w * 1.5},-3.6 ${w},-0.8 L${w * 0.55},1.6 L${w * 0.55},${L - 1.8} C${w * 1.7},${L - 1.2} ${w * 1.4},${L + 2.6} 0,${L + 1} C${-w * 1.4},${L + 2.6} ${-w * 1.7},${L - 1.2} ${-w * 0.55},${L - 1.8} L${-w * 0.55},1.6Z`, col, { rim: 0.8, ink: 0.8 });
 const skull = (angry: boolean): Draw => (c) => {
-  shape(c, 'M-4,1 L7,1 L7.4,-4 L-3,-5Z', dim(BONE, 0.2), { rim: 0.8 });
-  shape(c, 'M-9.4,-9 C-10,-17 -4,-20.4 2,-20 C8.6,-19.6 12,-15 11.6,-9.6 C11.4,-7 10.6,-6 10.4,-4 L8.6,-1.4 L0.4,-1.4 L-1.8,-4.4 C-6,-4.4 -9,-6 -9.4,-9Z', BONE, { rim: 1.9 });
-  for (const [x, r] of [[3.4, 2.9], [9.2, 2.1]]) { c.fillStyle = '#1c1420'; c.fill(oval(x, -9.4, r, r * 1.2, 0.15)); ember(c, x + 0.3, -9.2, angry ? 1.3 : 1, angry ? 0xff6a34 : 0xffc85a); }
-  c.fillStyle = '#1c1420'; c.fill(poly([6.4, -6.6], [7.7, -6.6], [7, -4.4]));
-  line(c, 'M2.4,-3.6 V-1.4 M4.6,-3.4 V-1.2 M6.8,-3.4 V-1.2 M8.8,-3.6 V-1.6 M-7,-14 l2,2 l-1,2.4', 0x5a4636, 0.7, 0.85);
+  shape(c, 'M-5,2 L8,2 L9,-4 L-4,-5Z', dim(BONE, 0.14), { rim: 1 });
+  shape(c, 'M-13,-13 C-14,-25 -6,-29 2,-29 C12,-29 17,-22 16.4,-13 C16,-9 14.4,-8 14,-5 L12,-1.6 L0,-1.6 L-3,-6 C-9,-6 -12.6,-8.6 -13,-13Z', BONE, { rim: 2.4 });
+  for (const [x, r] of [[2.6, 4.6], [11.8, 3.6]]) { shape(c, oval(x, -11.4, r, r * 1.2), 0x33222c, { rim: 0, ink: 0.7 }); ember(c, x + 0.4, -11, angry ? 2.2 : 1.7, angry ? 0xff5a2c : 0x58d0f0); }
+  if (angry) line(c, 'M-2.6,-18.4 L6,-15.4 M15.8,-17.4 L10,-15', dim(BONE, 0.65), 1.7);
+  c.fillStyle = '#33222c'; c.fill(poly([7.4, -7.4], [9.2, -7.4], [8.3, -4.8]));
+  line(c, 'M2,-4.2 V-1.8 M5,-4 V-1.6 M8,-4 V-1.6 M11,-4.2 V-1.8', 0x7a5a48, 0.9, 0.85);
+  c.fillStyle = 'rgba(240,120,90,.3)'; c.fill(oval(-3.6, -7.4, 2.4, 1.3));
   // へこんだ兜と、消えかけの灯り
-  shape(c, 'M-11,-12.6 C-11.4,-21 -5,-25.4 1.4,-25 C8,-24.6 12,-20 12,-13.4Z', RUST, { rim: 2, grad: [-26, -11] });
-  shape(c, 'M-13,-13.6 C-5,-15.8 6,-16 15.6,-13.6 C15,-11.6 13,-11 11,-11.2 C3,-12.4 -5,-12.2 -11.4,-10.8Z', lit(RUST, 0.12), { rim: 1 });
-  line(c, 'M-2,-24.6 C-3.4,-20 -3.4,-17 -2.6,-15 M-8,-19 l3,1.6 l-1,2', dim(RUST, 0.5), 0.8, 0.8);
-  shape(c, rrect(6, -20.4, 6, 5.4, 1.6), 0xb9a06a, { rim: 0.8 }); c.fillStyle = '#ffe2a0'; c.fill(oval(10.6, -17.6, 1.6, 2)); glow(c, 11, -17.6, 9, 0xffc860, 0.6);
+  shape(c, 'M-15,-16.6 C-15.6,-29 -7,-36 2,-35.6 C11,-35 17.4,-28 17,-17.4Z', RUST, { rim: 2.6, grad: [-37, -14] });
+  shape(c, 'M-18,-17.4 C-8,-20.6 8,-21 21.6,-17.6 C21,-14.6 18,-13.8 15.6,-14.2 C5,-16 -7,-15.8 -15.6,-13.6Z', lit(RUST, 0.16), { rim: 1.3 });
+  line(c, 'M-3,-35 C-5,-29 -5,-24 -4,-20 M-11,-26 l4,2 l-1.4,3', dim(RUST, 0.5), 1, 0.8);
+  shape(c, rrect(7.6, -29, 9, 8, 2.4), 0xe3b252, { rim: 1.1 }); c.fillStyle = '#fff0b8'; c.fill(oval(14.4, -25, 2.4, 3)); glow(c, 15, -25, 12, 0xffd060, 0.7);
 };
 const buckler = (col: number, side: boolean): Draw => (c) => {
   if (side) {
@@ -66,7 +72,7 @@ export const SKELETON_ART: Parts = {
     shape(c, 'M4,-18.4 L8.4,-17 C9.6,-10 9,-5 9.8,1 L7,-0.6 L5.4,2.6 C5.6,-5 5.4,-12 4,-18.4Z', dim(RUST, 0.12), { rim: 1.1 });
     line(c, 'M-8.6,-3 L9,-3.6', 0x4a3024, 2); shape(c, rrect(1, -5, 3.6, 3.6, 0.8), 0xb9a06a, { rim: 0.6 });
   } },
-  skull: { box: [-15, -28, 18, 3], draw: skull(false) }, rage: { box: [-15, -28, 18, 3], draw: skull(true) },
+  skull: { box: [-20, -39, 28, 4], draw: skull(false) }, rage: { box: [-20, -39, 28, 4], draw: skull(true) },
   bone: { box: [-5, -5, 5, 12], draw: bone(8.6, 1.9) }, boneB: { box: [-5, -5, 5, 12], draw: bone(8.6, 1.8, dim(BONE, 0.38)) },
   foot: { box: [-5, -4, 9, 4], draw: (c) => shape(c, 'M-3,-2.6 L1.6,-2.8 C4,-1.8 6.4,-1.4 7,1.4 L-3.4,1.6Z', 0x5e4234, { rim: 0.8 }) },
   // 錆びた採掘の槍
@@ -81,7 +87,7 @@ export const SKELETON_ART: Parts = {
 
 // --- 火薬虫 ---
 const shellArt = (hot: boolean): Draw => (c) => {
-  const col = hot ? 0xffa23c : 0xb4452f, d = 'M-17,2 C-18,-9 -10,-13.6 -1,-13.6 C9,-13.6 16,-8 15.6,2 C12,7 -13,7 -17,2Z';
+  const col = hot ? 0xffa23c : 0xd8452f, d = 'M-17,2 C-18,-9 -10,-13.6 -1,-13.6 C9,-13.6 16,-8 15.6,2 C12,7 -13,7 -17,2Z';
   if (hot) glow(c, 0, -3, 27, 0xffb03c, 0.9);
   shape(c, d, col, { rim: 2.4, grad: [-15, 8], light: 0.75 });
   c.save(); c.clip(new Path2D(d));
@@ -96,7 +102,7 @@ export const BUG_ART: Parts = {
     line(c, 'M2,-4 C4,-9 8,-10 11,-9', 0x3a2830, 1.3); shape(c, oval(11, -9, 1.5), 0xe0a040, { rim: 0.4, ink: 0.5 });
     shape(c, oval(0, 0, 6.8, 6), 0x5a4048, { rim: 1.5 });
     shape(c, 'M4.6,2 C8,2 9,4 7.4,6 C6.6,5 5,4.6 4,4.4Z', 0xd8c6a0, { rim: 0.5, ink: 0.5 });
-    c.fillStyle = '#fff3c8'; c.fill(oval(2.4, -1.4, 2.5, 2.9)); c.fillStyle = '#20131c'; c.fill(oval(3.2, -1, 1.3, 1.8)); c.fillStyle = '#fff'; c.fill(oval(2.5, -2, 0.6)); line(c, 'M-0.4,-4.6 L5,-3.6', 0x2a1820, 1.2);
+    gemEye(c, 2.6, -1.4, 3.6, 0x3a8f5a);
   } },
   leg: { box: [-5, -3, 5, 12], draw: (c) => { line(c, 'M0,0 L2.6,4 L0,9', 0x1f1720, 3); line(c, 'M0,0 L2.6,4 L0,9', 0x6b4a50, 1.5); } },
   fuse: { box: [-10, -13, 4, 3], draw: (c) => { line(c, 'M0,1 C1,-5 -7,-4 -6.4,-10', 0x3a2a24, 3); line(c, 'M0,1 C1,-5 -7,-4 -6.4,-10', 0xcbb48a, 1.6); line(c, 'M-0.6,-1 l1.4,-0.6 M-2.4,-3.4 l0.4,-1.6 M-5.2,-5 l-1.2,-1', 0x7a603c, 0.6); } },
@@ -116,7 +122,7 @@ export function rock(c: Ctx, x: number, y: number, w: number, h: number, col: nu
   c.restore();
   if (moss) for (let i = 0; i < 9; i++) { const k = rand(seed + i * 5); c.fillStyle = css(i % 3 ? 0x5d8248 : 0x86ab5a); c.fill(oval(p[1][0] + (p[2][0] - p[1][0]) * (i / 8), p[1][1] + k * 1.6, 2 + k * 2.4, 1.3 + k)); }
 }
-const STONE = 0x858a96, CLAY = 0xb5714a;
+const STONE = 0x9aa4ba, CLAY = 0xd8834e;
 const golemTorso = (bare: boolean): Draw => (c) => {
   const col = bare ? CLAY : STONE;
   rock(c, 0, 0, 50, 42, col, bare ? 4 : 1, !bare);
@@ -153,18 +159,15 @@ const harpyWing = (col: number, tip: number): Draw => (c) => {
 };
 const harpyHead = (mood: number): Draw => (c) => {
   // 原点は首。羽の冠をいただく
-  for (const [a, l] of [[-2.65, 17], [-2.25, 20], [-1.85, 17]]) { c.save(); c.translate(-2, -12); c.rotate(a); shape(c, `M0,-2 C${l * 0.5},-4 ${l * 0.9},-2.4 ${l},0 C${l * 0.8},2.6 ${l * 0.3},2.4 0,2Z`, 0xd98a4e, { rim: 0.8 }); c.restore(); }
-  shape(c, 'M-7,-8 C-8,0 -4,3 0,3 C6,3 9,-2 9,-7 C9,-13 4,-16 -1,-15.6 C-5,-15 -7,-12 -7,-8Z', 0xf2cda6, { rim: 1.5, dark: 0.3 });
-  shape(c, 'M9,-8.6 C7,-11.6 4,-12 1,-11 C-1,-8 -3,-5 -5,3 C-10,1 -11,-7 -8,-12.4 C-5,-17.4 3,-18 7,-14.4 C9,-12.6 9.6,-10 9,-8.6Z', 0x3f7886, { rim: 1.4, grad: [-18, 4] });
-  line(c, 'M-7,-8 Q-5,-14 1,-15', lit(0x3f7886, 0.5), 0.9, 0.7);
-  if (mood === 2) line(c, 'M2,-6.6 l3,2.6 m0,-2.6 l-3,2.6', 0x2a1820, 1);
-  else {
-    if (mood) glow(c, 4.4, -5.6, 8, 0xff7a3c, 0.9);
-    c.fillStyle = '#fffaf0'; c.fill(oval(3.8, -5.6, 2, 2.6)); c.fillStyle = mood ? '#e0481c' : '#2e8a80'; c.fill(oval(4.4, -5.4, 1.4, 2)); c.fillStyle = '#120d16'; c.fill(oval(4.6, -5.4, 0.6, mood ? 1.8 : 1.2)); line(c, mood ? 'M1,-9.4 L6.8,-7.4' : 'M1.2,-8.6 Q4,-9.6 6.4,-7.8', 0x24424c, 1.2);
-    line(c, 'M1.4,-2.6 l1.6,1.4 M3.4,-2.2 l1.2,1.2', 0xc2543e, 0.8);
-  }
-  if (mood === 1) { c.fillStyle = '#4a1a20'; c.fill(new Path2D('M7.6,-3.4 L12.6,-3 L8,0.6Z')); }
-  shape(c, mood === 1 ? 'M7.4,-6 C10.4,-6.6 13.4,-5 14.4,-3 C11.6,-3.4 9.4,-3.4 7.6,-3Z' : 'M7.4,-5 C10.4,-5.4 13.4,-3.6 14,-1.4 C11.6,-1.6 9,-1.4 7.4,-1.8Z', 0xe9a93e, { rim: 0.7 });
+  for (const [a, l] of [[-2.7, 19], [-2.3, 23], [-1.9, 19]]) { c.save(); c.translate(-3, -19); c.rotate(a); shape(c, `M0,-3 C${l * 0.5},-6 ${l * 0.9},-3.4 ${l},0 C${l * 0.8},3.8 ${l * 0.3},3.4 0,3Z`, 0xf0a04a, { rim: 1.1 }); line(c, `M3,0 H${l - 3}`, 0xb05a2c, 0.7, 0.7); c.restore(); }
+  shape(c, 'M2,-24 C-10,-26 -17,-17 -16,-7 C-15,0 -18,4 -21,6 C-15,8 -11,6 -9,3 L-4,6 L2,2Z', dim(0x3a9ab8, 0.3), { rim: 1.4 });
+  shape(c, 'M-11,-9 C-11,0 -4,4.4 2,4.4 C9,4.4 13.4,-1 13,-9 C12,-17 7,-20 1,-20 C-6,-20 -11,-15 -11,-9Z', PALE, { rim: 1.4, dark: 0.18 });
+  c.fillStyle = 'rgba(250,120,100,.42)'; c.fill(oval(-3.4, -1.6, 2.4, 1.3)); c.fill(oval(11.4, -1.8, 1.6, 1.2));
+  if (mood === 2) line(c, 'M-2.4,-8.4 l4.4,3.8 m0,-3.8 l-4.4,3.8 M7.6,-8.4 l4,3.8 m0,-3.8 l-4,3.8', 0x3a1e1c, 1.1);
+  else { const col = mood ? 0xf0702c : 0x2a9a8c, brow = mood ? 0xff8a3c : 0; gemEye(c, 0, -6.4, 3.5, col, { side: -1, brow }); gemEye(c, 9.6, -6.4, 3.1, col, { brow }); }
+  if (mood === 1) shape(c, 'M3.4,-0.4 L8,-0.4 Q7.6,2.6 5.6,2.6 Q3.8,2.6 3.4,-0.4Z', 0x8a2f34, { rim: 0, ink: 0.4 }); else line(c, mood ? 'M4,1.4 q1,-1 2,0 q1,1 2,0' : 'M4,0.2 Q5.8,2 7.6,0.2', 0x8a4436, 0.8);
+  shape(c, 'M14,-9 C12.6,-12 11,-13.4 9.4,-14 L9.6,-10.4 C7.6,-11.6 6.4,-13 5.6,-14.6 C4,-11.6 0,-10 -4,-9.6 C-6,-7.6 -7,-4 -8,2 C-12,0 -14.4,-6 -13.6,-13 C-12.4,-20 -6,-24.6 1.6,-24.4 C10,-24 15,-17 14,-9Z', 0x3a9ab8, { rim: 1.6, grad: [-26, 3] });
+  line(c, 'M-9.6,-13 C-7,-18 -3,-20.4 2,-20.6 M5,-20.2 Q9,-18.6 10.8,-15', lit(0x3a9ab8, 0.65), 1.5, 0.7); line(c, 'M3,-24 C2,-19 -2,-14 -7,-11 M4,-24 Q5,-18 9,-14', dim(0x3a9ab8, 0.5), 0.7, 0.6);
 };
 export const HARPY_ART: Parts = {
   body: G((c) => {
@@ -174,13 +177,13 @@ export const HARPY_ART: Parts = {
     c.save(); c.clip(new Path2D(d)); for (let r = 0; r < 5; r++) for (let i = 0; i < 6; i++) line(c, `M${-12 + i * 4.4 + (r % 2) * 2.2},${-7 + r * 4.4} q2.2,3 4.4,0`, 0xb59a78, 0.7, 0.75); c.restore();
     shape(c, 'M-7,-12 C-2,-9.6 3,-9.6 7,-12 C8,-9 6,-6 0,-5.4 C-6,-6 -9,-9 -7,-12Z', 0xd98a4e, { rim: 0.9 }); shape(c, oval(1, -7.4, 2), 0x67d3c4, { rim: 0.6, ink: 0.6 });
   }, [-14, -17, 14, 34]),
-  head: G(harpyHead(0), [-22, -37, 17, 5]), rage: G(harpyHead(1), [-22, -37, 17, 5]), dizzy: G(harpyHead(2), [-22, -37, 17, 5]),
-  wing: G(harpyWing(0x5f9aa8, 0x24485a), [-7, -20, 53, 36]), wingRage: G(harpyWing(0xcb6e52, 0x6a2430), [-7, -20, 53, 36]),
+  head: G(harpyHead(0), [-26, -46, 18, 9]), rage: G(harpyHead(1), [-26, -46, 18, 9]), dizzy: G(harpyHead(2), [-26, -46, 18, 9]),
+  wing: G(harpyWing(0x4fb0cc, 0x2a5a94), [-7, -20, 53, 36]), wingRage: G(harpyWing(0xf07a50, 0xa8303c), [-7, -20, 53, 36]),
   leg: G((c) => { line(c, 'M0,0 L0.4,6.4', 0x5a3818, 3.2); line(c, 'M0,0 L0.4,6.4', 0xe0a040, 2); line(c, 'M0.4,6 L-3,10 M0.4,6 L1.4,10.6 M0.4,6 L5,9', 0x5a3818, 2.6); line(c, 'M0.4,6 L-3,10 M0.4,6 L1.4,10.6 M0.4,6 L5,9', 0xe0a040, 1.4); }, [-6, -3, 8, 13]),
 };
 
 // --- 風の精 ---
-const WIND = 0x8fd8cc;
+const WIND = 0x7fe0d0;
 const puffArt = (mood: 'calm' | 'in' | 'blow' | 'bare'): Draw => (c) => {
   const bare = mood === 'bare', col = bare ? 0xb9cfd0 : WIND;
   // 頭の巻き毛
@@ -189,10 +192,10 @@ const puffArt = (mood: 'calm' | 'in' | 'blow' | 'bare'): Draw => (c) => {
   shape(c, d, col, { rim: 2.4, light: 0.8, dark: 0.34, grad: [-16, 15] });
   c.save(); c.clip(new Path2D(d)); glow(c, 3, 8, 18, 0xeafff4, 0.7, 11); line(c, 'M-14,3 C-9,10 -1,11 3,8 M-12,-3 C-10,2 -8,3 -6,3', 0x4f9f9c, 1.1, 0.5); c.restore();
   c.fillStyle = 'rgba(255,255,255,.8)'; c.fill(oval(-6.4, -8.6, 4.4, 2.3, -0.6));
-  for (const [x, k] of [[3.4, 1], [11, 0.85]]) {
+  for (const [x, k] of [[2.2, 1], [11.4, 0.85]]) {
     if (bare) line(c, `M${x - 2},${-3} l4,3 m0,-3 l-4,3`, 0x1d3c44, 1.2);
     else if (mood === 'blow') line(c, `M${x - 2.4},-1 Q${x},-4 ${x + 2.4},-1`, 0x1d3c44, 1.4);
-    else { c.fillStyle = '#17323c'; c.fill(oval(x, -2, 2.3 * k, 3.5 * k)); c.fillStyle = '#fff'; c.fill(oval(x - 0.7, -3.4, 0.9)); c.fillStyle = 'rgba(140,240,225,.8)'; c.fill(oval(x + 0.4, 0, 1.1, 0.7)); }
+    else gemEye(c, x, -2, 3.7 * k, 0x1f8f9c, { side: x < 6 ? -1 : 1 });
   }
   c.fillStyle = css(0xff9a8a, 0.45); c.fill(oval(-0.6, 3.4, 2.4, 1.4)); c.fill(oval(13.4, 3, 1.4, 1.3));
   if (mood === 'blow') { shape(c, oval(9.4, 5.4, 3.6, 3.8), 0x2a4c56, { rim: 0.6 }); } else line(c, mood === 'in' ? 'M5.6,5 Q8,3.4 10,5' : bare ? 'M5,6 q1.4,-1.6 2.8,0 q1.4,1.6 2.6,0' : 'M5.6,3.8 Q7.8,6 10,3.8', 0x1d3c44, 1.1);
@@ -205,12 +208,12 @@ export const SPRITE_ART: Parts = {
 };
 
 // --- 霧に憑かれた見張り ---
-const COAT = 0x5a6f92;
+const COAT = 0x4a78b8;
 const hood = (aim: boolean): Draw => (c) => {
   shape(c, 'M-9,2 C-14,-6 -11,-17 -2,-20 L-13,-27 C-3,-28 8,-22 11.6,-12 C12.6,-6 11,0 8,3 C3,5 -5,5 -9,2Z', dim(COAT, 0.12), { rim: 2, grad: [-28, 5] });
   c.fillStyle = vertical(c, -15, 3, [0, '#0f1522'], [1, '#26344a']); c.fill(new Path2D('M10.6,-11 C6,-16 0,-13 -1,-7 C-1.6,-2 2,2 8,1.4 C10.6,-2 11.6,-7 10.6,-11Z'));
   line(c, 'M10.4,-11.4 C6,-16 0,-13.4 -1.2,-7 C-1.6,-2 2,2 7.6,1.8', 0xd0b070, 1);
-  ember(c, 3, -6.4, aim ? 1.9 : 1.6, aim ? 0xff6a34 : 0x8fe8dc); ember(c, 8.4, -6.4, aim ? 1.7 : 1.4, aim ? 0xff6a34 : 0x8fe8dc);
+  for (const [x, r] of [[2.6, 2.3], [8, 1.9]]) { glow(c, x, -6.4, 9, aim ? 0xff6a34 : 0x6ff0e0, 0.8); c.fillStyle = aim ? '#ff8a4a' : '#8ff6e6'; c.fill(oval(x, -6.4, r, r * 1.35)); c.fillStyle = '#fffdf0'; c.fill(oval(x - 0.5, -7.4, r * 0.5, r * 0.6)); }
   line(c, 'M-8,-6 Q-8,-14 -2,-18 M-5,1 Q-9,-6 -6,-13', dim(COAT, 0.5), 0.9, 0.6);
 };
 export const ARCHER_ART: Parts = {
@@ -222,8 +225,8 @@ export const ARCHER_ART: Parts = {
     line(c, 'M-10.6,-20.6 Q-1,-17.6 9.4,-21', 0x4a3024, 2.6); shape(c, rrect(1, -21.6, 4, 4, 1), GOLD, { rim: 0.6 });
     shape(c, 'M-9,-35 C-4,-39 5,-39 9,-35 C10,-31 7,-28 1,-27.4 C-6,-28 -10,-31 -9,-35Z', dim(COAT, 0.2), { rim: 1.2 }); shape(c, oval(3, -30, 1.8), GOLD, { rim: 0.5, ink: 0.5 });
   }, [-19, -48, 16, -2]),
-  hood: G(hood(false), [-16, -30, 15, 7]), aim: G(hood(true), [-16, -30, 15, 7]),
-  leg: G(legArt(0x3f4a64, 0x5c4638, 14), [-6, -4, 10, 17]), legB: G(legArt(dim(0x3f4a64, 0.3), 0x3e3030, 14), [-6, -4, 10, 17]),
+  hood: G(big(1.34, hood(false)), wide(1.34, [-16, -30, 15, 7])), aim: G(big(1.34, hood(true)), wide(1.34, [-16, -30, 15, 7])),
+  leg: G(legArt(0x3a4a70, 0x5c4638, 14), [-6, -4, 10, 17]), legB: G(legArt(dim(0x3a4a70, 0.3), 0x3e3030, 14), [-6, -4, 10, 17]),
   arm: G((c) => { shape(c, 'M-3,-1 C-3.6,4 -3,9 -2.4,12 L2.6,12 C3.4,8 3.6,3 3,-1 C1.4,-3.4 -1.4,-3.4 -3,-1Z', lit(COAT, 0.1), { rim: 1.1 }); shape(c, rrect(-3, 8.6, 6, 4, 1), 0x7a5036, { rim: 0.7 }); shape(c, oval(0, 15, 2.9), 0x4c3c38, { rim: 0.8 }); }, [-6, -5, 6, 20]),
   bow: G((c) => {
     const d = 'M-7,-20 C-6,-14 3.6,-9 3.6,0 C3.6,9 -6,14 -7,20'; line(c, d, 0x35211a, 5); line(c, d, 0xb98650, 3); line(c, d, 0xf0cd8c, 0.9, 0.9);
@@ -238,31 +241,31 @@ export function legArt(cloth: number, boot: number, L: number): Draw {
 }
 
 // --- 霧の兵士 ---
-const STEEL = 0x93a8c0;
+const STEEL = 0xa9c2de;
 const helm = (hot: boolean): Draw => (c) => {
   shape(c, 'M-6,-19 C-10,-25 -18,-26 -22,-18 C-17,-20 -14,-17 -10,-13Z', 0xb9cfe4, { rim: 1.1 });
   shape(c, 'M-10.6,0 C-13,-12 -7,-21 2,-21 C10,-21 14,-14 13.4,-7 C13,-2 10,2 6,2.6 C0,3 -7,3 -10.6,0Z', STEEL, { rim: 2.2, light: 0.7 });
   c.fillStyle = '#121a2a'; c.fill(new Path2D('M13.4,-11 L0,-12 L0.6,-6.6 L6,-6 L6.6,0 L10,-1 L13,-6Z'));
-  ember(c, 5, -9.2, 1.9, hot ? 0xff6230 : 0x9ff0ec); ember(c, 10.6, -9, 1.5, hot ? 0xff6230 : 0x9ff0ec);
+  for (const [x, r] of [[4.6, 2], [10.6, 1.7]]) { glow(c, x, -9, 9, hot ? 0xff6230 : 0x7ff0f0, 0.8); c.fillStyle = hot ? '#ff8a4a' : '#9ff8f4'; c.fill(oval(x, -9, r, r * 1.2)); c.fillStyle = '#fffdf0'; c.fill(oval(x - 0.4, -9.8, r * 0.5, r * 0.5)); }
   line(c, 'M1,-20.6 C-1,-14 -1,-6 0,2', 0xe6f0f8, 1.4, 0.8); line(c, 'M-9,-3 Q0,0 5.6,-0.4', dim(STEEL, 0.5), 0.9); for (const [x, y] of [[-8, -5], [-7, -12], [-3, -17]]) { c.fillStyle = css(0xe6eef6); c.fill(oval(x, y, 0.8)); }
 };
 export const SOLDIER_ART: Parts = {
   body: G((c) => {
-    shape(c, 'M-10,-33 C-13,-22 -15,-12 -18,-1 C-8,2 8,2 18,-1 C15,-12 13,-22 10,-33Z', 0x55698e, { rim: 2, grad: [-34, 0] });
-    line(c, 'M-6,-20 Q-9,-10 -10,-2 M0,-20 V-2 M6,-20 Q8,-10 10,-2', dim(0x55698e, 0.5), 1.1, 0.7);
-    shape(c, 'M-2,-20 L7,-20 L8.4,-6 L3,-9 L-3,-5Z', 0x7f98bd, { rim: 1 }); line(c, 'M2.6,-17 a3,3 0 1 1 -0.1,0 M2.6,-11 v2', 0xdbe8f4, 0.9, 0.8);
+    shape(c, 'M-10,-33 C-13,-22 -15,-12 -18,-1 C-8,2 8,2 18,-1 C15,-12 13,-22 10,-33Z', 0x4f74b4, { rim: 2, grad: [-34, 0] });
+    line(c, 'M-6,-20 Q-9,-10 -10,-2 M0,-20 V-2 M6,-20 Q8,-10 10,-2', dim(0x4f74b4, 0.5), 1.1, 0.7);
+    shape(c, 'M-2,-20 L7,-20 L8.4,-6 L3,-9 L-3,-5Z', 0x86a8dc, { rim: 1 }); line(c, 'M2.6,-17 a3,3 0 1 1 -0.1,0 M2.6,-11 v2', 0xdbe8f4, 0.9, 0.8);
     melt(c, -1, -13);
     shape(c, 'M-10.6,-35 C-5,-38 6,-38 11,-35 C13,-28 11,-21 7,-18.6 C1,-17 -5,-17.4 -9,-19.6 C-12.6,-24 -12.6,-30 -10.6,-35Z', STEEL, { rim: 2, light: 0.7 });
     line(c, 'M1,-36 C2.4,-30 2.4,-24 1,-18', dim(STEEL, 0.5), 1); line(c, 'M-10,-24.6 Q1,-21 10.6,-24.6', dim(STEEL, 0.5), 1);
     shape(c, 'M-15,-32 C-14,-38 -6,-39 -4,-34 C-5,-29 -9,-27 -14.6,-27.6Z', lit(STEEL, 0.1), { rim: 1.3 });
   }, [-22, -42, 22, 3]),
-  helm: G(helm(false), [-25, -29, 17, 6]), rage: G(helm(true), [-25, -29, 17, 6]),
+  helm: G(big(1.32, helm(false)), wide(1.32, [-25, -29, 17, 6])), rage: G(big(1.32, helm(true)), wide(1.32, [-25, -29, 17, 6])),
   arm: G((c) => { shape(c, 'M-4,-2 C-5,3 -3,7 -2.6,10 L2.8,10 C3.4,6 5,3 4,-2 C2,-5 -2,-5 -4,-2Z', STEEL, { rim: 1.3 }); shape(c, oval(0, 11, 3.6), dim(STEEL, 0.2), { rim: 0.9 }); }, [-7, -7, 7, 17]),
   blade: G((c) => { glow(c, 24, 0, 30, 0xa8e8f0, 0.45, 9); shape(c, rrect(-6, -1.6, 9, 3.2, 1.4), 0x3f4a66, { rim: 0.6 }); shape(c, 'M4,-3 L36,-2.6 L43,0 L36,2.6 L4,3Z', 0xd9e8f2, { rim: 0.8 }); line(c, 'M6,0 H36', 0x8aa6c0, 0.9); shape(c, 'M2,-7 C5,-4 5,4 2,7 L4.6,7.6 C7.6,4 7.6,-4 4.6,-7.6Z', 0x8ba0ba, { rim: 0.7 }); }, [-9, -10, 54, 10]),
 };
 
 // --- 水蛇 ---
-const SCALE = 0x3f9a8c;
+const SCALE = 0x2fb09c;
 const seg = (col: number, belly: number): Draw => (c) => {
   const p = oval(0, 0, 10);
   c.fillStyle = vertical(c, -10, 10, [0, css(lit(col, 0.3))], [0.42, css(col)], [0.62, css(dim(col, 0.2))], [0.66, css(belly)], [1, css(dim(belly, 0.35))]); c.fill(p);
@@ -271,26 +274,26 @@ const seg = (col: number, belly: number): Draw => (c) => {
   c.fillStyle = css(dim(col, 0.5), 0.55); c.fill(poly([-6, -10], [3, -10], [-1, -3])); c.fillStyle = css(0xffe08a, 0.75); c.fill(oval(-1, -0.6, 1.2)); c.restore();
 };
 const snakeHead = (hot: boolean): Draw => (c) => {
-  const col = hot ? 0xc9644c : SCALE;
+  const col = hot ? 0xe06a48 : SCALE;
   shape(c, 'M-4,-6 C-10,-10 -16,-17 -22,-18 C-19,-12 -20,-8 -23,-5 C-17,-4 -12,0 -7,2Z', GOLD, { rim: 1.2 }); line(c, 'M-6,-4 L-20,-16 M-7,-2 L-20,-6', 0x9a6a24, 0.8, 0.8);
   if (hot) shape(c, 'M2,4 C8,6 14,7 19,5.4 C17,10 8,12 0,9Z', dim(0xe8d8b0, 0.1), { rim: 0.8 });
   shape(c, 'M-10,-4 C-8,-11 2,-12.6 9,-9.6 C15,-7.4 22,-4 22,0.6 C21,5 12,6.6 4,7 C-4,9 -10,6 -10,-4Z', col, { rim: 2, grad: [-13, 10] });
   shape(c, 'M22,1.6 C20,5 12,6.6 4,7 C-2,8.6 -7,7.6 -9,4 C0,5.6 12,4.6 22,1.6Z', 0xd8ecca, { rim: 0.6, ink: 0 });
   line(c, 'M21,1.8 C14,4.4 8,4.6 4,3', dim(col, 0.6), 1); c.fillStyle = css(dim(col, 0.7)); c.fill(oval(18.6, -2.6, 0.9, 0.7));
   if (hot) { c.fillStyle = '#fffaf0'; c.fill(poly([15, 4], [17.4, 3.4], [16.6, 8])); c.fill(poly([9, 5], [11, 4.8], [10.2, 8.4])); glow(c, 8, -3.6, 10, 0xff6a30, 0.9); }
-  c.fillStyle = hot ? '#ffd060' : '#ffe9a0'; c.fill(oval(8, -3.8, 3, 2.7)); c.fillStyle = '#1a1420'; c.fill(oval(8.8, -3.7, 0.9, 2.3)); c.fillStyle = '#fff'; c.fill(oval(7, -4.8, 0.7)); line(c, 'M3.6,-6.6 L12,-5.4', dim(col, 0.65), 1.6);
+  gemEye(c, 8, -3.4, 4.2, hot ? 0xff7a20 : 0xd8902c, { brow: hot ? 0xff6a30 : 0 });
   shape(c, 'M-2,-10.6 C0,-17 -5,-20 -9,-20.6 C-7,-16 -9,-13 -8,-8Z', GOLD, { rim: 0.9 });
 };
 const fin = (col: number): Draw => (c) => { shape(c, 'M4,1 C2,-7 -5,-10 -12,-11 C-9,-7 -10,-3 -7,1Z', col, { rim: 1 }); line(c, 'M1,0 L-9,-9 M-2,0 L-8.4,-5', dim(col, 0.5), 0.8, 0.7); };
 export const SERPENT_ART: Parts = {
-  seg: G(seg(SCALE, 0xd8ecca), [-11, -11, 11, 11]), hot: G(seg(0xc9644c, 0xf6dcb8), [-11, -11, 11, 11]),
+  seg: G(seg(SCALE, 0xd8ecca), [-11, -11, 11, 11]), hot: G(seg(0xe06a48, 0xf6dcb8), [-11, -11, 11, 11]),
   head: G(snakeHead(false), [-25, -23, 25, 13]), rage: G(snakeHead(true), [-25, -23, 25, 13]),
   fin: G(fin(GOLD), [-14, -13, 6, 3]),
   tail: G((c) => { shape(c, 'M4,0 C-2,-3 -8,-11 -17,-12 C-14,-6 -14,-2 -11,0 C-14,3 -14,7 -17,12 C-8,10 -2,3 4,0Z', GOLD, { rim: 1.3 }); line(c, 'M0,0 L-14,-10 M0,0 L-14,10 M0,0 L-10,0', 0x9a6a24, 0.8, 0.7); }, [-20, -15, 6, 15]),
 };
 
 // --- 鐘守の騎士 ---
-const PLATE = 0x99a3c0, NAVY = 0x46528c;
+const PLATE = 0xb9c4da, NAVY = 0x3a5cb4;
 /** 鐘の紋章 */
 export function crest(c: Ctx, x: number, y: number, k: number, col = GOLD) {
   c.save(); c.translate(x, y); c.scale(k, k); shape(c, 'M-1.2,-6 C-1.2,-7.6 1.2,-7.6 1.2,-6 C4,-5 3.6,-1 4.4,2 L6.4,4.6 L-6.4,4.6 L-4.4,2 C-3.6,-1 -4,-5 -1.2,-6Z', col, { rim: 0.9, ink: 0.6 }); shape(c, oval(0, 5.8, 1.5), col, { rim: 0.4, ink: 0.5 }); c.restore();
@@ -298,7 +301,7 @@ export function crest(c: Ctx, x: number, y: number, k: number, col = GOLD) {
 const greatHelm = (hot: boolean): Draw => (c) => {
   shape(c, 'M-4,-21 C-10,-30 -20,-31 -26,-21 C-27,-15 -24,-11 -22,-9 C-22,-16 -15,-19 -8,-15Z', 0xc8463c, { rim: 1.6, grad: [-32, -8] }); line(c, 'M-8,-20 C-14,-25 -20,-23 -23,-15', lit(0xc8463c, 0.5), 0.9, 0.7);
   shape(c, 'M-10.6,1 C-12,-10 -10,-21 0,-23.6 C9,-23 13.6,-15 14.6,-7 C14,-1 11,3 7,4 C0,4.6 -6,4 -10.6,1Z', PLATE, { rim: 2.3, light: 0.75, grad: [-25, 6] });
-  c.fillStyle = '#131624'; c.fill(new Path2D('M2,-13 L13.6,-11.4 L14.4,-8 L2,-9.4Z')); ember(c, 6, -10.8, 1.3, hot ? 0xff5a2c : 0xffd884); ember(c, 11, -10.2, 1.1, hot ? 0xff5a2c : 0xffd884);
+  c.fillStyle = '#131624'; c.fill(new Path2D('M2,-13 L13.6,-11.4 L14.4,-8 L2,-9.4Z')); ember(c, 5.6, -10.9, 1.7, hot ? 0xff5a2c : 0x7fd8ff); ember(c, 11, -10.2, 1.5, hot ? 0xff5a2c : 0x7fd8ff);
   line(c, 'M0,-23 C-2,-14 -2,-5 0,4', GOLD, 1.8); line(c, 'M2,-14 L14,-12.4', GOLD, 1); for (const [x, y] of [[5, -4], [8, -3.6], [11, -3.4], [5, -1], [8, -0.6]]) { c.fillStyle = '#1b2036'; c.fill(oval(x, y, 0.8)); }
 };
 export const KNIGHT_ART: Parts = {
@@ -309,7 +312,7 @@ export const KNIGHT_ART: Parts = {
     shape(c, 'M-5,-24.6 L8,-24.6 L8.6,12 L2,9 L-4.6,12Z', NAVY, { rim: 1.2, ink: 0.6 }); line(c, 'M-4.4,-24 L-4,10.6 M7.6,-24 L8,10.6', GOLD, 0.9); crest(c, 2, -12, 1);
     line(c, 'M-12,-1.6 Q0,1.4 12,-1.6', 0x5a3a28, 3); shape(c, rrect(-0.6, -2.6, 5, 4.6, 1), GOLD, { rim: 0.7 });
   }, [-17, -30, 17, 16]),
-  helm: G(greatHelm(false), [-30, -34, 18, 8]), rage: G(greatHelm(true), [-30, -34, 18, 8]),
+  helm: G(big(1.26, greatHelm(false)), wide(1.26, [-30, -34, 18, 8])), rage: G(big(1.26, greatHelm(true)), wide(1.26, [-30, -34, 18, 8])),
   pauldron: G((c) => { shape(c, 'M-7,2 C-9,-6 -2,-9.6 4,-7 C9,-4 9,2 6,5 C1,7 -4,6 -7,2Z', lit(PLATE, 0.1), { rim: 1.6, light: 0.7 }); line(c, 'M-6,1.6 C-2,4 3,4.4 6.4,2', GOLD, 1); }, [-11, -12, 12, 9]),
   leg: G(plateLeg(PLATE), [-7, -5, 11, 17]), legB: G(plateLeg(dim(PLATE, 0.36)), [-7, -5, 11, 17]),
   lance: G((c) => {

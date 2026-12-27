@@ -1,25 +1,25 @@
 import type Phaser from 'phaser';
-import { type Ctx, css, dim, line, lit, mix, oval, rrect, shape as form } from './paint';
+import { type Ctx, css, dim, glow, line, lit, mix, outline, oval, rrect, shape as form } from './paint';
 import type { Face } from './people';
 
 /**
- * 主人公の絵。大きな頭と小さな体、革と銀の防具、赤いマント。
+ * 人の絵。大きな頭と小さな体。主人公の革と銀の防具、赤いマントもここで描く。
  * 頭は下絵の画素、体は 1/10 の単位で形を書き、縮めて描く。
  */
 export const PALE = 0xfddcc2;
-const LEATHER = 0x7d4f33, SILVER = 0xc3ccd6, GOLD = 0xe3b252, LINEN = 0xe9dcc4;
+export const LEATHER = 0x7d4f33, SILVER = 0xc3ccd6, GOLD = 0xe3b252, LINEN = 0xe9dcc4;
 
 /** 温かい茶色の、細い線で縁どる */
-const shape = (c: Ctx, d: string | Path2D, color: number, o: Parameters<typeof form>[3] = {}) => form(c, d, color, { ...o, ink: (o.ink ?? 9) * 0.8, edge: mix(dim(color, 0.7), 0x2c1614, 0.6) });
+export const shape = (c: Ctx, d: string | Path2D, color: number, o: Parameters<typeof form>[3] = {}) => form(c, d, color, { ...o, ink: (o.ink ?? 9) * 0.8, edge: outline(color) });
 /** 形の内側だけに描く */
-function inside(c: Ctx, d: string | Path2D, draw: () => void) {
+export function inside(c: Ctx, d: string | Path2D, draw: () => void) {
   c.save();
   c.clip(typeof d === 'string' ? new Path2D(d) : d);
   draw();
   c.restore();
 }
-const fill = (c: Ctx, d: string | Path2D, color: number, a = 1) => { c.fillStyle = css(color, a); c.fill(typeof d === 'string' ? new Path2D(d) : d); };
-const tenth = (c: Ctx, draw: () => void) => { c.save(); c.scale(0.1, 0.1); draw(); c.restore(); };
+export const fill = (c: Ctx, d: string | Path2D, color: number, a = 1) => { c.fillStyle = css(color, a); c.fill(typeof d === 'string' ? new Path2D(d) : d); };
+export const tenth = (c: Ctx, draw: () => void) => { c.save(); c.scale(0.1, 0.1); draw(); c.restore(); };
 
 // --- 頭 ---
 
@@ -34,11 +34,20 @@ function sketch(c: Ctx, draw: () => void) {
 }
 const HAIR = 'M98,574 C114,540 108,516 103,490 L58,492 C90,462 92,420 84,372 L12,381 C48,362 66,330 82,300 C90,272 102,250 120,236 L50,209 C92,216 130,202 160,180 C200,150 240,140 285,126 C330,98 390,98 435,108 C486,118 520,138 545,158 C575,160 600,150 616,134 C614,166 598,188 574,198 C612,222 640,260 655,294 C680,304 700,300 718,292 C702,318 686,332 664,338 C680,370 690,398 700,416 L730,430 C708,442 690,442 676,438 C686,470 694,498 700,516 C680,514 662,504 650,492 C656,522 656,560 652,584 C630,572 616,550 606,528 C590,500 566,504 552,520 L517,602 C500,562 502,516 506,470 C486,440 440,400 388,338 C394,400 384,460 353,512 C330,482 314,450 302,418 C302,444 298,464 290,482 C262,452 238,420 226,378 C214,410 190,444 160,468 C152,510 130,548 98,574Z';
 
+const BACK: Partial<Record<Face['style'], string>> = {
+  hero: 'M300,240 C450,180 640,300 640,470 C634,540 600,590 572,622 L548,676 C534,664 524,654 516,642 L508,668 L474,640 L300,600Z',
+  long: 'M260,200 C480,120 690,250 690,470 C692,620 716,770 690,900 C660,884 640,890 616,912 C590,880 560,890 530,896 C500,860 440,800 420,700 L300,600Z',
+};
 export function chibiBack(c: Ctx, f: Face) {
-  sketch(c, () => shape(c, 'M300,240 C450,180 640,300 640,470 C634,540 600,590 572,622 L548,676 C534,664 524,654 516,642 L508,668 L474,640 L300,600Z', dim(f.hair, 0.42), { rim: 12, ink: 10 }));
+  sketch(c, () => {
+    if (f.style === 'bun') { shape(c, oval(668, 214, 88, 82), f.hair, { rim: 11, ink: 9.5, grad: [130, 320] }); line(c, 'M612,190 C640,160 690,160 716,196 M610,230 C640,260 690,266 726,236', dim(f.hair, 0.5), 6, 0.7); }
+    shape(c, BACK[f.style] ?? 'M300,240 C450,180 640,300 640,470 C634,560 596,620 540,652 L300,600Z', dim(f.hair, f.style === 'long' ? 0.24 : 0.42), { rim: 12, ink: 10, grad: [200, 940] });
+    if (f.style === 'long') line(c, 'M640,480 C650,620 660,760 652,880 M590,560 C590,680 600,800 588,880', dim(f.hair, 0.5), 6, 0.5);
+  });
 }
 
-function eye(c: Ctx, x: number, y: number, rx: number, ry: number, col: number, lash: number) {
+/** 宝石のような目。side は目じりの向き */
+function eye(c: Ctx, x: number, y: number, rx: number, ry: number, col: number, lash: number, side = x < 330 ? -1 : 1) {
   const white = oval(x, y, rx * 1.16, ry * 0.98);
   fill(c, white, 0xffffff);
   inside(c, white, () => {
@@ -56,9 +65,53 @@ function eye(c: Ctx, x: number, y: number, rx: number, ry: number, col: number, 
   fill(c, oval(x - rx * 0.4, y - ry * 0.4, rx * 0.34, ry * 0.27), 0xffffff);
   fill(c, oval(x + rx * 0.36, y + ry * 0.36, rx * 0.16, ry * 0.12), 0xffffff, 0.9);
   // まつげは目じりで太くはねる
-  const s = x < 330 ? -1 : 1, o = x + s * rx * 1.36, n = x - s * rx * 1.18;
+  const s = side, o = x + s * rx * 1.36, n = x - s * rx * 1.18;
   fill(c, `M${n},${y - ry * 0.5} Q${x - s * rx * 0.2},${y - ry * 1.5} ${o - s * 8},${y - ry * 0.62} L${o + s * 6},${y - ry * 0.12} Q${x + s * rx * 0.96},${y - ry * 0.62} ${x + s * rx * 0.72},${y - ry * 0.72} Q${x - s * rx * 0.2},${y - ry * 1.16} ${n},${y - ry * 0.5}Z`, lash);
   line(c, `M${x - rx * 0.6},${y + ry * 1.03} Q${x},${y + ry * 1.14} ${x + rx * 0.6},${y + ry * 1.03}`, lash, 4, 0.55);
+}
+
+/** 動物や精霊につける、主人公と同じ描き方の目。r は横の半径 */
+export function gemEye(c: Ctx, x: number, y: number, r: number, col: number, o: { side?: 1 | -1; lash?: number; tall?: number; brow?: number } = {}) {
+  const { side = 1, lash = 0x2a1512, tall = 1.28, brow } = o;
+  c.save();
+  c.translate(x, y);
+  c.scale(r / 44, r / 44);
+  if (brow) { glow(c, 0, 0, 110, brow, 0.75); }
+  eye(c, 0, 0, 42, 44 * tall, col, lash, side);
+  if (brow) fill(c, `M${side * -66},${-26 * tall} L${side * 62},${-66 * tall} L${side * 70},${-48 * tall} L${side * -58},${-4 * tall}Z`, lash);
+  c.restore();
+}
+
+const FRINGE: Partial<Record<Face['style'], string>> = {
+  long: 'M120,470 C96,330 150,190 300,148 C450,120 610,200 650,350 C668,440 664,560 694,690 C650,694 610,660 596,610 C584,560 590,520 572,470 C556,420 520,380 470,350 C420,372 340,380 290,326 C270,390 220,420 180,430 C172,460 168,490 150,532 C132,510 124,490 120,470Z',
+  bun: 'M122,470 C100,320 170,180 320,148 C470,128 610,210 640,370 C650,440 640,500 610,532 C600,480 580,450 556,440 C500,430 420,400 360,326 C330,390 250,440 176,440 C160,460 156,500 142,522 C130,505 124,490 122,470Z',
+  old: 'M146,404 C126,280 200,168 340,146 C500,132 634,230 646,390 C650,460 634,520 604,542 C598,490 572,470 556,500 C540,450 530,400 500,340 C460,356 420,330 392,300 C350,356 290,330 250,316 C240,350 200,380 146,404Z',
+  child: 'M120,500 C90,400 96,300 150,230 L92,206 C150,200 180,180 210,160 C300,110 420,100 500,140 L566,104 L562,170 C640,220 670,320 656,410 L706,442 L648,462 C640,500 626,530 606,542 C600,500 580,470 560,460 C552,490 540,510 524,542 C508,500 500,460 480,420 C450,460 420,470 400,500 C384,460 370,430 340,396 C320,440 290,470 250,490 C246,460 236,440 220,420 C200,460 170,490 150,542 C132,530 124,515 120,500Z',
+  short: 'M118,480 C90,330 160,180 310,145 C470,115 620,200 650,360 C660,430 650,500 612,537 C604,490 584,465 560,455 C520,440 480,410 450,364 C440,410 410,440 380,457 C370,420 350,395 320,370 C290,420 230,450 170,460 C160,480 156,510 144,537 C128,520 120,500 118,480Z',
+  hood: 'M140,470 C150,370 240,300 350,310 C470,320 570,400 580,540 C540,510 520,470 510,440 C490,470 470,480 450,502 C440,460 420,430 390,396 C360,450 310,470 250,482 C254,450 250,430 240,416 C220,450 190,480 160,524 C146,505 140,490 140,470Z',
+};
+/** 主人公のほかの人の髪、ひげ、頭巾 */
+function locks(c: Ctx, f: Face) {
+  const h = f.hair, o = { grad: [90, 620] as [number, number], rim: 11, ink: 9.5, dark: 0.34, light: 0.4 }, d = FRINGE[f.style]!;
+  if (f.beard) {
+    const beard = 'M158,556 C146,650 190,770 330,806 C470,784 566,690 560,540 C540,590 504,604 470,604 C430,584 370,578 330,596 C290,578 240,584 204,604 C182,604 166,586 158,556Z';
+    shape(c, beard, h, { ...o, grad: [560, 830] });
+    line(c, 'M220,650 Q250,710 300,750 M330,640 V770 M440,650 Q420,710 370,756 M500,620 Q490,670 450,710', dim(h, 0.42), 6, 0.55);
+    shape(c, 'M212,616 C250,572 310,576 330,604 C352,576 420,570 462,612 C430,640 360,646 330,624 C300,648 244,644 212,616Z', lit(h, 0.24), { rim: 6, ink: 6 });
+  }
+  shape(c, d, h, o);
+  inside(c, d, () => {
+    const s = lit(h, 0.62), k = dim(h, 0.62);
+    if (f.style !== 'hood') {
+      fill(c, 'M168,296 C200,240 250,212 306,204 L290,236 L320,222 L312,256 L340,232 C330,264 326,276 330,292 C306,264 288,260 274,266 L262,296 L256,266 C232,280 216,298 208,322 L204,290 C188,302 176,316 170,330Z M416,226 C466,230 512,256 548,300 L526,296 L540,328 L510,300 L512,330 L482,292 L476,314 L456,280 L446,292 L434,260 L420,266Z', s, 0.7);
+      line(c, 'M312,150 C250,200 200,290 176,430 M330,148 C300,220 300,290 330,360 M360,146 C430,200 500,300 560,450 M420,140 C510,180 590,260 620,420', k, 6, 0.42);
+    } else line(c, 'M330,310 C290,350 260,400 250,470 M400,320 C420,370 440,430 450,490 M460,340 C500,390 530,450 560,520', k, 6, 0.45);
+  });
+  if (f.style !== 'hood') return;
+  const k = f.cloth ?? h, hood = 'M92,530 C50,300 160,104 350,84 C400,70 440,40 500,52 C480,74 480,90 500,108 C650,150 730,290 712,480 C704,600 650,700 556,742 C604,640 604,520 566,432 C500,336 300,300 196,380 C154,420 142,480 142,552 C120,556 102,548 92,530Z';
+  shape(c, hood, k, { ...o, rim: 13, grad: [60, 760] });
+  line(c, 'M112,520 C100,340 210,240 370,250 C520,262 620,370 630,520 C632,590 620,650 596,700', dim(k, 0.45), 7, 0.5);
+  line(c, 'M154,540 C154,470 176,410 220,384 C320,320 490,344 552,440 C584,510 588,620 556,722', 0xe6cf95, 8, 0.95);
 }
 
 export function chibiHead(c: Ctx, f: Face, shut = false, hurt = false) {
@@ -85,13 +138,16 @@ export function chibiHead(c: Ctx, f: Face, shut = false, hurt = false) {
       fill(c, oval(326, 640, 26, 18), 0x9c3f3a);
     } else {
       if (shut) line(c, 'M180,532 Q222,566 262,534 M396,534 Q440,568 486,530', lash, 15);
-      else { eye(c, 224, 524, 41, 56, f.eye, lash); eye(c, 440, 526, 45, 57, f.eye, lash); }
-      line(c, 'M276,628 Q326,652 376,622', 0x8a4436, 7.5);
+      else { const t = f.calm ? 0.84 : 1; eye(c, 224, 526, 41, 56 * t, f.eye, lash); eye(c, 440, 528, 45, 57 * t, f.eye, lash); }
+      if (!f.beard) line(c, 'M276,628 Q326,652 376,622', 0x8a4436, 7.5);
     }
     line(c, 'M296,580 l-4,8', 0xc27a5c, 7, 0.9);
     const brow = f.brow ?? deep;
-    fill(c, hurt ? 'M170,452 L252,420 L256,430 L172,464Z M400,418 L490,446 L488,458 L396,430Z' : 'M166,416 Q218,416 262,450 L258,460 Q214,430 166,426Z M382,452 Q430,412 494,414 L494,424 Q436,428 386,462Z', brow);
+    if (f.old) line(c, 'M176,592 Q206,606 240,594 M424,594 Q458,608 490,594 M250,606 Q240,626 252,644 M400,604 Q412,624 400,644', 0xb87a5c, 5, 0.6);
+    if (f.calm && !hurt) line(c, 'M170,440 Q214,416 258,440 M390,440 Q436,414 488,440', brow, f.beard ? 24 : 12);
+    else fill(c, hurt ? 'M170,452 L252,420 L256,430 L172,464Z M400,418 L490,446 L488,458 L396,430Z' : 'M166,416 Q218,416 262,450 L258,460 Q214,430 166,426Z M382,452 Q430,412 494,414 L494,424 Q436,428 386,462Z', brow);
 
+    if (f.style !== 'hero') { locks(c, f); return; }
     // 頭のてっぺんのはねた毛
     const o = { grad: [20, 560] as [number, number], rim: 11, ink: 9.5, dark: 0.34, light: 0.4 };
     shape(c, 'M300,170 C316,112 350,76 408,71 L454,77 C412,90 378,108 356,150Z', h, o);

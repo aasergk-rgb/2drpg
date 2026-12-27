@@ -146,12 +146,12 @@ export class Pack {
     // 見出しの札
     for (const [t, name, x] of [['gear', '持ち物', VIEW_W / 2 - 84], ['map', '地図', VIEW_W / 2 + 84]] as const) {
       const on = t === tab, g = add(s.add.graphics());
-      g.fillStyle(on ? 0x8a5c26 : 0x18213c, on ? 0.95 : 0.8).fillRoundedRect(x - 76, Y + 12, 152, 38, 8).lineStyle(on ? 2 : 1, on ? 0xffe0a0 : 0x6c6a78, 1).strokeRoundedRect(x - 76, Y + 12, 152, 38, 8);
+      g.fillStyle(on ? 0x8a5c26 : 0x17465a, on ? 0.95 : 0.8).fillRoundedRect(x - 76, Y + 12, 152, 38, 8).lineStyle(on ? 2 : 1, on ? 0xffe0a0 : 0x6c6a78, 1).strokeRoundedRect(x - 76, Y + 12, 152, 38, 8);
       add(label(s, x, Y + 31, name, 19, on ? '#fff6d8' : '#a9b2c6'));
       this.tap(x, Y + 31, 160, 48, () => { if (!on) this.turn(t); });
     }
     const cx = X + W - 36;
-    add(s.add.graphics()).fillStyle(0x18213c).fillCircle(cx, Y + 33, 18).lineStyle(2, GOLD).strokeCircle(cx, Y + 33, 18).lineStyle(3, 0xf6dc9c).lineBetween(cx - 6, Y + 27, cx + 6, Y + 39).lineBetween(cx + 6, Y + 27, cx - 6, Y + 39);
+    add(s.add.graphics()).fillStyle(0x17465a).fillCircle(cx, Y + 33, 18).lineStyle(2, GOLD).strokeCircle(cx, Y + 33, 18).lineStyle(3, 0xf6dc9c).lineBetween(cx - 6, Y + 27, cx + 6, Y + 39).lineBetween(cx + 6, Y + 27, cx - 6, Y + 39);
     this.tap(cx, Y + 33, 62, 56, () => { sound.select(); this.close(); });
     add(flourish(s, VIEW_W / 2, Y + 60, 760));
 
@@ -234,7 +234,7 @@ export class Pack {
     // 右:剣、服、道具
     const gx = left + lw + 24, S = 66, G = 10;
     const cell = (x: number, y: number, on: boolean, owned: boolean) => {
-      frame.fillStyle(on ? 0x5a4020 : 0x141c34, owned ? 0.95 : 0.55).fillRoundedRect(x - S / 2, y - S / 2, S, S, 8);
+      frame.fillStyle(on ? 0x5a4020 : 0x123848, owned ? 0.95 : 0.55).fillRoundedRect(x - S / 2, y - S / 2, S, S, 8);
       frame.lineStyle(on ? 2 : 1.2, on ? 0xffd98a : 0x7c86a4, on ? 1 : owned ? 0.8 : 0.35).strokeRoundedRect(x - S / 2, y - S / 2, S, S, 8);
     };
     const badge = (x: number, y: number) => {

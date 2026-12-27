@@ -1,3 +1,4 @@
+import { gemEye } from './chibi';
 import { type Ctx, type Parts, css, dim, glow, line, lit, mix, oval, poly, rand, shape, vertical } from './paint';
 
 /** 付け根をぼかして、体になじませる */
@@ -33,17 +34,16 @@ const mistBody = (col: number) => (c: Ctx) => {
   c.fillStyle = 'rgba(255,255,255,.82)'; c.fill(oval(-9, -21.5, 5, 2.7, -0.7)); c.fill(oval(-14, -14.5, 1.5, 2.2, 0.3));
 };
 const eyes = (angry: boolean) => (c: Ctx) => {
-  for (const [x, k] of [[0, 1], [9.4, 0.88]]) {
-    c.fillStyle = '#16202e'; c.fill(angry ? new Path2D(`M${x - 3.3 * k},-3.4 L${x + 3.4 * k},${x ? -4.4 : -0.6} Q${x + 3.2 * k},4 ${x},4 Q${x - 3.4 * k},4 ${x - 3.3 * k},-3.4Z`) : oval(x, 0, 3.1 * k, 4.6 * k));
-    if (angry) { glow(c, x, 1, 5, 0xffb04a, 0.9); c.fillStyle = '#ffd884'; c.fill(oval(x, 1.2, 1.5 * k, 1.8 * k)); } else { c.fillStyle = '#fff'; c.fill(oval(x - 0.9, -1.6, 1.15 * k, 1.5 * k)); c.fillStyle = 'rgba(150,220,240,.8)'; c.fill(oval(x + 0.5, 2.1, 1.3 * k, 0.9)); }
-  }
-  line(c, angry ? 'M2.6,6 l1.6,-1.4 l1.6,1.4 l1.6,-1.4' : 'M3.2,5.2 Q4.8,6.6 6.4,5.2', 0x16202e, 0.95);
+  gemEye(c, -0.6, 0, 3.9, angry ? 0xff8a2c : 0x2f7fd0, { side: -1, brow: angry ? 0xffa040 : 0 });
+  gemEye(c, 9.8, 0, 3.4, angry ? 0xff8a2c : 0x2f7fd0, { brow: angry ? 0xffa040 : 0 });
+  c.fillStyle = 'rgba(255,130,140,.5)'; c.fill(oval(-4, 5.6, 2.2, 1.2)); c.fill(oval(12.8, 5.4, 1.7, 1.1));
+  if (angry) shape(c, 'M2,6 L8,6 Q7.4,9.6 5,9.4 Q2.6,9.4 2,6Z', 0x5a2236, { rim: 0, ink: 0.5 }); else line(c, 'M3,5.6 Q4.9,7.8 6.8,5.6', 0x2a3048, 0.95);
 };
 export const SLIME_ART: Parts = {
-  body: { box: [-25, -35, 25, 4], draw: mistBody(0x6d9fbc) },
-  rage: { box: [-25, -35, 25, 4], draw: mistBody(0xa87fb4) },
-  eyes: { box: [-7, -9, 16, 9], draw: eyes(false) },
-  glare: { box: [-7, -9, 16, 9], draw: eyes(true) },
+  body: { box: [-25, -35, 25, 4], draw: mistBody(0x5fbdea) },
+  rage: { box: [-25, -35, 25, 4], draw: mistBody(0xc583e0) },
+  eyes: { box: [-9, -11, 18, 12], draw: eyes(false) },
+  glare: { box: [-9, -11, 18, 12], draw: eyes(true) },
   wisp: { box: [-12, -12, 12, 12], draw: (c) => { glow(c, 0, 0, 12, 0xcfe6ee, 0.85); line(c, 'M-4,3 C-6,-3 2,-6 4,-1 C4,2 0,2 0,0', 0xffffff, 1, 0.5); } },
 };
 
@@ -56,7 +56,7 @@ const batWing = (col: number) => (c: Ctx) => {
   shape(c, 'M26,-16 L30,-20 L28.4,-14.6Z', 0xe8dcc8, { rim: 0.4, ink: 0.5 });
 };
 const batBody = (angry: boolean) => (c: Ctx) => {
-  const col = angry ? 0x8a5a8e : 0x5a688e;
+  const col = angry ? 0xa866b0 : 0x6d7ec0;
   for (const s of [-1, 1]) {
     shape(c, `M${s * 2 + 1},-9 L${s * 8 + 1},-22 L${s * 10 + 1.4},-6Z`, col, { rim: 1.2 });
     shape(c, `M${s * 4 + 1},-9 L${s * 7.6 + 1},-18 L${s * 8.8 + 1},-7Z`, 0xc98a98, { rim: 0.5, ink: 0 });
@@ -65,20 +65,16 @@ const batBody = (angry: boolean) => (c: Ctx) => {
   shape(c, d, col, { rim: 1.8, grad: [-13, 13] });
   fur(c, d, col, 34, [-10, -9, 10, 11], -1, 4.4);
   shape(c, 'M1,3 C6,2 9,4 8,7 C5,10 0,10 -3,8 C-4,5 -2,3 1,3Z', lit(col, 0.32), { rim: 0.8, ink: 0 });
-  for (const [x, r] of [[0.6, 3.5], [7.2, 2.9]]) {
-    if (angry) glow(c, x, -2, 8, 0xffb640, 0.7);
-    c.fillStyle = '#17131f'; c.fill(oval(x, -2, r + 0.9)); c.fillStyle = angry ? '#ffcf4e' : '#f6e8b0'; c.fill(oval(x, -2, r));
-    c.fillStyle = '#17131f'; c.fill(oval(x + 0.8, -1.8, angry ? 0.75 : 1.5, 2.2)); c.fillStyle = '#fff'; c.fill(oval(x - 0.6, -3.2, 0.9));
-  }
-  if (angry) line(c, 'M-3.4,-7 L3,-4.6 M10.6,-6.8 L6,-4.6', dim(col, 0.7), 1.6);
+  gemEye(c, -0.6, -2, 4.3, angry ? 0xf0a020 : 0x8a4fd0, { side: -1, brow: angry ? 0xffb640 : 0 });
+  gemEye(c, 8, -2, 3.7, angry ? 0xf0a020 : 0x8a4fd0, { brow: angry ? 0xffb640 : 0 });
   c.fillStyle = '#2a1420'; c.fill(new Path2D(angry ? 'M0,4 Q4.4,2.6 8.4,4 Q8,9.4 4.4,9.4 Q0.6,9.4 0,4Z' : 'M1,4.6 Q4.4,6 7.8,4.6 Q6.6,7 4.4,7 Q2,7 1,4.6Z'));
   c.fillStyle = '#fffaf0'; c.fill(poly([1.4, 4.4], [3.6, 4.6], [2.5, 7.8])); c.fill(poly([5.4, 4.6], [7.4, 4.4], [6.5, 7.6]));
 };
 export const BAT_ART: Parts = {
   body: { box: [-14, -25, 15, 15], draw: batBody(false) },
   rage: { box: [-14, -25, 15, 15], draw: batBody(true) },
-  wing: { box: [-5, -23, 39, 10], draw: batWing(0x47547a) },
-  wingRage: { box: [-5, -23, 39, 10], draw: batWing(0x74487a) },
+  wing: { box: [-5, -23, 39, 10], draw: batWing(0x5668b0) },
+  wingRage: { box: [-5, -23, 39, 10], draw: batWing(0x9a52a0) },
 };
 
 // --- 岩牙猪 ---
@@ -106,26 +102,24 @@ const boarHead = (col: number, mood: 'calm' | 'angry' | 'dizzy') => (c: Ctx) => 
   shape(c, 'M4.6,8 C4.4,4 6,0 9.6,-3 C9,1 9.6,5 8.4,8.6Z', 0xdccaa2, { rim: 0.8 });
   if (mood === 'dizzy') line(c, 'M1,-6.6 l5,5 m0,-5 l-5,5', 0x2a1820, 1.5);
   else {
-    if (mood === 'angry') glow(c, 4, -4, 9, 0xff6a2c, 0.9);
-    c.fillStyle = mood === 'angry' ? '#ffc040' : '#2a1820'; c.fill(new Path2D('M1,-5 L7.4,-3 Q6,-0.4 3.4,-1 Q1.4,-1.8 1,-5Z'));
-    c.fillStyle = mood === 'angry' ? '#5a1010' : '#fff'; c.fill(oval(mood === 'angry' ? 4.4 : 3, mood === 'angry' ? -2.8 : -3.4, 0.8));
-    line(c, 'M-0.6,-7 L8.4,-3.8', dim(col, 0.7), 1.9);
+    gemEye(c, 4, -3.2, 3.7, mood === 'angry' ? 0xff7a20 : 0x7a4a2c, { brow: mood === 'angry' ? 0xff6a2c : 0 });
+    if (mood !== 'angry') line(c, 'M-0.6,-9 L7.4,-8.6', dim(col, 0.6), 1.6);
   }
 };
 const leg = (col: number, L: number, w: number, hoof = 0x2f2630) => (c: Ctx) => {
   shape(c, `M${-w},0 C${-w * 1.1},${L * 0.35} ${-w * 0.5},${L * 0.6} ${-w * 0.55},${L - 2} L${w * 0.6},${L - 2} C${w * 0.7},${L * 0.5} ${w * 1.2},${L * 0.3} ${w},0 C${w * 0.8},-5 ${-w * 0.8},-5 ${-w},0Z`, col, { rim: 1.1 });
   shape(c, `M${-w * 0.7},${L - 3} L${w * 0.75},${L - 3} L${w * 1.05},${L + 1} L${-w * 0.8},${L + 1}Z`, hoof, { rim: 0.7 });
 };
-const RAGE = 0xa5563c, FUR = 0x7f5a44;
+const RAGE = 0xcf5f3c, FUR = 0xa8734c;
 export const BOAR_ART: Parts = {
   torso: { box: [-34, -36, 28, 16], draw: boarTorso(FUR) }, torsoRage: { box: [-34, -36, 28, 16], draw: boarTorso(RAGE) },
   head: { box: [-16, -24, 26, 14], draw: boarHead(lit(FUR, 0.06), 'calm') }, headRage: { box: [-16, -24, 26, 14], draw: boarHead(lit(RAGE, 0.06), 'angry') }, dizzy: { box: [-16, -24, 26, 14], draw: boarHead(lit(FUR, 0.06), 'dizzy') },
-  leg: { box: [-8, -6, 9, 14], draw: leg(0x6b4836, 11, 4.4) }, legB: { box: [-8, -6, 9, 14], draw: leg(0x452f2c, 11, 4.2) },
+  leg: { box: [-8, -6, 9, 14], draw: leg(0x8f5f40, 11, 4.4) }, legB: { box: [-8, -6, 9, 14], draw: leg(0x5f3f34, 11, 4.2) },
   tail: { box: [-10, -8, 3, 10], draw: (c) => { line(c, 'M0,0 C-5,-1 -8,2 -6,6', 0x4a3026, 1.8); shape(c, 'M-6.6,4 L-3.8,5 L-6,9.6Z', 0x3a2622, { rim: 0.3, ink: 0.4 }); } },
 };
 
 // --- 大鹿ヴォルン ---
-const HIDE = 0x8b5a3e, PALE = 0xd8b48c;
+const HIDE = 0xb87446, PALE = 0xf4d8a8;
 const antler = (col: number) => (c: Ctx) => {
   // 原点は頭の付け根。枝分かれした大きな角に、苔が垂れる
   const beam = 'M0,2 C-7,-8 -13,-18 -11,-31 C-9,-43 -2,-50 -4,-64';
@@ -156,10 +150,8 @@ const stagHead = (mood: 'calm' | 'angry' | 'shut' | 'dizzy') => (c: Ctx) => {
   if (mood === 'dizzy') line(c, 'M8,-4 l6,6 m0,-6 l-6,6', 0x26161c, 1.9);
   else if (mood === 'shut') line(c, 'M7,0 Q11,3 15,0.6', 0x26161c, 1.8);
   else {
-    if (mood === 'angry') glow(c, 11.4, -0.4, 14, 0xff5a34, 1);
-    c.fillStyle = mood === 'angry' ? '#ffcf70' : '#26161c'; c.fill(new Path2D('M6.6,-2.6 Q11,-4 16,0.6 Q12,3.4 8.6,1.8Z'));
-    c.fillStyle = mood === 'angry' ? '#7a1010' : '#ffffff'; c.fill(oval(mood === 'angry' ? 11.4 : 10, mood === 'angry' ? -0.4 : -1.2, 1.2));
-    line(c, 'M5,-5.6 Q11,-6 18,-0.6', dim(HIDE, 0.7), 2.2);
+    gemEye(c, 11.4, 0, 5, mood === 'angry' ? 0xff6a24 : 0x4f8f4a, { brow: mood === 'angry' ? 0xff5a34 : 0 });
+    if (mood !== 'angry') line(c, 'M5,-7.6 Q11,-9.4 17,-6', dim(HIDE, 0.6), 1.8);
   }
 };
 export const STAG_ART: Parts = {
@@ -184,7 +176,7 @@ export const STAG_ART: Parts = {
     melt(c, 10, -7);
   } },
   head: { box: [-27, -15, 41, 19], draw: stagHead('calm') }, rage: { box: [-27, -15, 41, 19], draw: stagHead('angry') }, shut: { box: [-27, -15, 41, 19], draw: stagHead('shut') }, dizzy: { box: [-27, -15, 41, 19], draw: stagHead('dizzy') },
-  antler: { box: [-40, -73, 20, 6], draw: antler(0xe6d0a4) }, antlerB: { box: [-40, -73, 20, 6], draw: antler(0xa58c6c) },
+  antler: { box: [-40, -73, 20, 6], draw: antler(0xf4e0b0) }, antlerB: { box: [-40, -73, 20, 6], draw: antler(0xa58c6c) },
   thigh: { box: [-13, -12, 13, 26], draw: (c) => { shape(c, 'M-9,-7 C-11,4 -6.6,13 -5,20 C-5,25.4 5,25.4 5,20 C6.6,13 11,4 9,-7 C5,-11 -5,-11 -9,-7Z', HIDE, { rim: 1.8 }); melt(c, -12, 2); } },
   thighB: { box: [-13, -12, 13, 26], draw: (c) => { shape(c, 'M-9,-7 C-11,4 -6.6,13 -5,20 C-5,25.4 5,25.4 5,20 C6.6,13 11,4 9,-7 C5,-11 -5,-11 -9,-7Z', dim(HIDE, 0.36), { rim: 1.4 }); melt(c, -12, 2); } },
   shin: { box: [-9, -7, 11, 28], draw: leg(lit(HIDE, 0.05), 22, 4.6) }, shinB: { box: [-9, -7, 11, 28], draw: leg(dim(HIDE, 0.4), 22, 4.4, 0x1c1620) },

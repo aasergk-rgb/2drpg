@@ -1,3 +1,4 @@
+import { vivid } from './paint';
 import { TILE } from './config';
 import * as story from './story';
 import { HINTS, type Lines } from './story';
@@ -93,11 +94,11 @@ export interface Theme {
   /** 背景を森ではなく岩の峰にする */
   peaks?: boolean;
   /** 背景を沈んだ都の家並みにする */
-  ruins?: boolean;
+  /** 家並みの傾き */ lean?: number; ruins?: boolean;
   /** 背景を塔の内側にする */
   tower?: boolean;
 }
-export const THEMES: Record<ThemeName, Theme> = {
+const BASE: Record<ThemeName, Theme> = {
   night: { sky: [0x1c2f4a, 0x5d7f8f], sun: 0xe8eef0, far: 0x3f5c70, mid: 0x33505f, near: 0x263f4d, fog: 0.22, soil: 0x3b4650, deep: 0x2b353f, stone: 0x4c5963, grass: 0x4a7a6b, tip: 0x6b9c82 },
   dawn: { sky: [0x6fa3b8, 0xf6d3a0], sun: 0xfff2cc, far: 0x93a9a6, mid: 0x7c9c8a, near: 0x5c8370, fog: 0.05, soil: 0x6b5a48, deep: 0x4f4338, stone: 0x857258, grass: 0x74a852, tip: 0xa6d06a },
   forest: { sky: [0x365a70, 0xe0bd8c], sun: 0xffecc0, far: 0x6f8b93, mid: 0x4d707a, near: 0x33535d, fog: 0.13, soil: 0x3a4a45, deep: 0x2c3b3a, stone: 0x4b5d55, grass: 0x5f9a5c, tip: 0x8cc56d },
@@ -109,14 +110,24 @@ export const THEMES: Record<ThemeName, Theme> = {
   cliff: { sky: [0x5a9cb8, 0xe6ecd8], sun: 0xfff6d8, far: 0xa5bfc4, mid: 0x86a8ae, near: 0x688c94, fog: 0.13, soil: 0x7d7264, deep: 0x5f574e, stone: 0x958975, grass: 0x86a860, tip: 0xbccf82, peaks: true },
   ridge: { sky: [0x4c7ea8, 0xf3d9a8], sun: 0xfff0c4, far: 0xa3aebd, mid: 0x8394a8, near: 0x637890, fog: 0.13, soil: 0x74686a, deep: 0x574e54, stone: 0x8d7f7c, grass: 0x98a45c, tip: 0xcfc67c, peaks: true },
   storm: { sky: [0x2c3456, 0x9a8fa8], sun: 0xe4dcec, far: 0x6d6f8c, mid: 0x545a7a, near: 0x414868, fog: 0.11, soil: 0x565468, deep: 0x403f52, stone: 0x6c6a7e, grass: 0x6f8f86, tip: 0xa3bda6, peaks: true },
-  sunken: { sky: [0x1f5468, 0x9fd0c4], sun: 0xe9fbf0, far: 0x5f9aa2, mid: 0x46808c, near: 0x336773, fog: 0.16, soil: 0x5b7078, deep: 0x44565f, stone: 0x748b93, grass: 0x4f9a88, tip: 0x8ccdb0, ruins: true },
-  avenue: { sky: [0x263a63, 0xa9b4d6], sun: 0xf0f0ff, far: 0x7286ae, mid: 0x586c96, near: 0x42547c, fog: 0.17, soil: 0x5f6680, deep: 0x474d64, stone: 0x7a829e, grass: 0x6a8aa0, tip: 0xa9c8d2, ruins: true },
+  sunken: { lean: 0.07, sky: [0x1f5468, 0x9fd0c4], sun: 0xe9fbf0, far: 0x5f9aa2, mid: 0x46808c, near: 0x336773, fog: 0.16, soil: 0x5b7078, deep: 0x44565f, stone: 0x748b93, grass: 0x4f9a88, tip: 0x8ccdb0, ruins: true },
+  avenue: { lean: 0.07, sky: [0x263a63, 0xa9b4d6], sun: 0xf0f0ff, far: 0x7286ae, mid: 0x586c96, near: 0x42547c, fog: 0.17, soil: 0x5f6680, deep: 0x474d64, stone: 0x7a829e, grass: 0x6a8aa0, tip: 0xa9c8d2, ruins: true },
   sanctum: { sky: [0x2a2446, 0x9c86a4], sun: 0xffe9c8, far: 0x6c5f86, mid: 0x54496e, near: 0x3f3658, fog: 0.13, soil: 0x5c556e, deep: 0x453f55, stone: 0x776f8c, grass: 0x7d7a96, tip: 0xc2b0b8, ruins: true },
   capital: { sky: [0x2f2748, 0xe08a62], sun: 0xffe0b0, far: 0x86617a, mid: 0x664a68, near: 0x483654, fog: 0.14, soil: 0x6b5a68, deep: 0x4c404e, stone: 0x87748a, grass: 0x9a7d62, tip: 0xdcb888, ruins: true },
   belfry: { sky: [0x4a3a66, 0xf0a878], sun: 0xffe6b8, far: 0x7a5a7c, mid: 0x5c4664, near: 0x423450, fog: 0, soil: 0x6a5d6e, deep: 0x4a4152, stone: 0x857690, grass: 0xa8844e, tip: 0xe8c77c, tower: true },
   crown: { sky: [0x241f44, 0xc77a8e], sun: 0xfff0d8, far: 0x5f4c78, mid: 0x4a3c64, near: 0x382f50, fog: 0.2, soil: 0x5c5268, deep: 0x40394c, stone: 0x776b88, grass: 0xa8844e, tip: 0xe8c77c, ruins: true },
   dusk: { sky: [0x3a2f55, 0xd9826b], sun: 0xffd9a8, far: 0x6d5570, mid: 0x553f5c, near: 0x3a2d48, fog: 0.16, soil: 0x45394a, deep: 0x322a38, stone: 0x5a4b5e, grass: 0x6d8a52, tip: 0xa0b463 },
 };
+/** 絵柄に合わせて、どの場所の色も澄んだ明るい色にそろえる */
+const brighten = (t: Theme): Theme => {
+  const cave = !!t.dark, v = (c: number, sat: number, up: number) => vivid(c, sat, cave ? up * 0.8 : up);
+  return {
+    ...t, sky: [v(t.sky[0], 1.45, 0.1), v(t.sky[1], 1.3, 0.16)], far: v(t.far, 1.4, 0.2), mid: v(t.mid, 1.45, 0.16), near: v(t.near, 1.5, 0.12),
+    soil: v(t.soil, 1.45, 0.24), deep: v(t.deep, 1.45, 0.17), stone: v(t.stone, 1.3, 0.28), grass: v(t.grass, 1.5, 0.12), tip: v(t.tip, 1.45, 0.14),
+    fog: t.fog * 0.7, ...(t.dark ? { dark: t.dark * 0.72 } : {}),
+  };
+};
+export const THEMES = Object.fromEntries(Object.entries(BASE).map(([k, t]) => [k, brighten(t)])) as Record<ThemeName, Theme>;
 
 const none = { bells: [], enemies: [], items: [], gates: [], chimes: [], mushrooms: [], signs: [], triggers: [], decor: [], cracks: [], rails: [], rocks: [], notes: [], doors: [], winds: [], crumbles: [], rings: [], pools: [], phantoms: [], vents: [] };
 

@@ -1,7 +1,7 @@
 import type { AreaDef, Grid, Theme } from './areas';
 import { CRACKED, LEDGE, SOLID, THORN } from './areas';
 import { TILE } from './config';
-import { INK, type Ctx, Pen, css, dim, glow, line, lit, mix, oval, poly, rand, rrect, shape, vertical } from './paint';
+import { type Ctx,  css, dim, glow, line, lit, mix, outline, oval, poly, rand, rrect, shape, vertical } from './paint';
 
 const PAT = 256;
 type Kind = 'earth' | 'rock' | 'brick';
@@ -115,7 +115,7 @@ export class Ground {
       return 6;
     };
     const night = dim(theme.deep, 0.75);
-    this.shade = small((x, y) => Math.max(0, Math.min(0.86, (depth(x, y) - 1) * 0.21)), night);
+    this.shade = small((x, y) => Math.max(0, Math.min(0.6, (depth(x, y) - 1) * 0.14)), night);
     this.mask = small((x, y) => (this.solid(x, y) ? 0.62 : 0), 0x0b1020);
     this.cave = small((x, y) => {
       const c = grid.cave[y]?.[x];
@@ -157,7 +157,7 @@ export class Ground {
       c.clip(back);
       c.fillStyle = this.pattern(c);
       c.fillRect(from * TILE - 1, 0, (to - from + 1) * TILE + 2, rows * TILE);
-      c.fillStyle = css(dim(theme.deep, theme.dark ? 0.5 : 0.62), theme.dark ? 0.6 : 0.68);
+      c.fillStyle = css(dim(theme.deep, theme.dark ? 0.5 : 0.62), theme.dark ? 0.5 : 0.5);
       c.fillRect(from * TILE - 1, 0, (to - from + 1) * TILE + 2, rows * TILE);
       this.stretch(c, this.cave);
       c.restore();
@@ -228,33 +228,39 @@ export class Ground {
   private turf(c: Ctx, from: number, to: number, y: number, a: number, b: number) {
     const { theme } = this, py = y * TILE, x0 = from * TILE - (from === a && a > 0 ? 3 : 0), x1 = (to + 1) * TILE + (to === b && b < this.grid.cols - 1 ? 3 : 0);
     const wave = (x: number, s: number) => rand(Math.round(x / 7) + y * 31 + s);
-    const strip = (drop: number, amp: number, s: number) => {
-      const p = new Path2D();
-      p.moveTo(x0, py + 2);
-      p.quadraticCurveTo(x0, py - 1.2, x0 + 4, py - 1.2);
-      p.lineTo(x1 - 4, py - 1.2);
-      p.quadraticCurveTo(x1, py - 1.2, x1, py + 2);
-      const k1 = Math.floor(x1 / 7), k0 = Math.ceil(x0 / 7);
-      p.lineTo(x1, py + drop * 0.7);
-      for (let k = k1; k >= k0; k--) {
-        const gx = Math.max(x0, Math.min(x1, k * 7)), h = drop + wave(k * 7, s) * amp * (0.55 + 0.45 * Math.sin(k * 0.9 + y));
-        p.quadraticCurveTo(gx + 3, py + h + 3.5, gx, py + h - 2.5);
+    // 丸い房になって垂れる草
+    const strip = (drop: number, amp: number, s: number, step: number) => {
+      const p = new Path2D(), k1 = Math.floor((x1 - 2) / step), k0 = Math.ceil((x0 + 2) / step);
+      p.moveTo(x0, py + 3);
+      p.quadraticCurveTo(x0, py - 2, x0 + 5, py - 2);
+      p.lineTo(x1 - 5, py - 2);
+      p.quadraticCurveTo(x1, py - 2, x1, py + 3);
+      p.lineTo(x1, py + drop * 0.5);
+      let from = x1;
+      for (let k = k1; k >= k0 - 1; k--) {
+        const gx = Math.max(x0, k * step), h = drop + wave(k * step, s) * amp;
+        if (from - gx < 1) continue;
+        p.bezierCurveTo(from + 0.6, py + h * 1.12, gx - 0.6, py + h * 1.12, gx, py + drop * 0.5);
+        from = gx;
       }
-      p.lineTo(x0, py + drop * 0.7);
       p.closePath();
       return p;
     };
-    c.fillStyle = css(dim(theme.deep, 0.75), 0.55);
-    c.fill(strip(13, 13, 3));
-    c.fillStyle = vertical(c, py, py + 22, [0, css(dim(theme.grass, 0.25))], [1, css(dim(theme.grass, 0.58))]);
-    c.fill(strip(10, 13, 3));
-    c.fillStyle = vertical(c, py - 1, py + 15, [0, css(lit(theme.tip, 0.12))], [0.28, css(mix(theme.tip, theme.grass, 0.6))], [1, css(dim(theme.grass, 0.24))]);
-    c.fill(strip(5, 10, 9));
-    c.fillStyle = css(lit(theme.tip, 0.45), 0.6);
-    c.fill(rrect(x0 + 2, py - 1.2, x1 - x0 - 4, 1.4, 0.7));
+    c.fillStyle = css(dim(theme.deep, 0.6), 0.5);
+    c.fill(strip(21, 13, 3, 13));
+    const back = strip(17, 13, 3, 13), front = strip(11, 8, 9, 10);
+    c.lineJoin = 'round';
+    c.strokeStyle = css(outline(theme.grass)); c.lineWidth = 2; c.stroke(back);
+    c.fillStyle = vertical(c, py, py + 26, [0, css(dim(theme.grass, 0.12))], [1, css(dim(theme.grass, 0.42))]);
+    c.fill(back);
+    c.fillStyle = css(dim(theme.grass, 0.5), 0.5); c.save(); c.translate(0, 2.4); c.fill(front); c.restore();
+    c.fillStyle = vertical(c, py - 2, py + 17, [0, css(lit(theme.tip, 0.2))], [0.4, css(theme.tip)], [1, css(theme.grass)]);
+    c.fill(front);
+    c.fillStyle = css(lit(theme.tip, 0.6), 0.75);
+    c.fill(rrect(x0 + 3, py - 2, x1 - x0 - 6, 2.2, 1.1));
     // 葉。根元が太く、先が細い
     const blade = (x: number, h: number, bend: number, w: number, col: number) => {
-      c.fillStyle = vertical(c, py - h, py + 3, [0, css(lit(col, 0.28))], [1, css(dim(col, 0.18))]);
+      c.fillStyle = vertical(c, py - h, py + 3, [0, css(lit(col, 0.3))], [1, css(col)]);
       c.beginPath();
       c.moveTo(x - w, py + 1.6);
       c.quadraticCurveTo(x - w * 0.2 + bend * 0.2, py - h * 0.55, x + bend, py - h);
@@ -262,9 +268,10 @@ export class Ground {
       c.fill();
     };
     const lush = this.kind === 'earth' ? 1 : 0.6;
-    for (let k = Math.ceil((x0 + 2) / 4.2); k * 4.2 < x1 - 2; k++) {
-      const x = k * 4.2, r = rand(k * 1.7 + y * 13), clump = 0.5 + 0.5 * Math.sin(k * 0.31 + y * 2 + Math.sin(k * 0.11) * 3);
-      blade(x + r * 3, (2.4 + r * 4 + clump * clump * 8 * rand(k + 9)) * lush, (r - 0.45) * 6, 1.1 + r * 0.5, r > 0.6 ? theme.tip : mix(theme.tip, theme.grass, 0.65));
+    for (let k = Math.ceil((x0 + 6) / 15); k * 15 < x1 - 6; k++) {
+      const x = k * 15 + rand(k + y) * 8, r = rand(k * 1.7 + y * 13);
+      if (r < 0.34) continue;
+      for (const [d, q] of [[-1, 0.7], [1, 0.75], [0, 1]]) blade(x + d * 2.4, (5 + r * 7) * q * lush, d * 4 + (r - 0.6) * 4, 1.9, d ? mix(theme.tip, theme.grass, 0.5) : theme.tip);
     }
     if (this.kind !== 'earth') return;
     for (let x = from; x <= to; x++) {
@@ -275,7 +282,7 @@ export class Ground {
         for (let i = 0; i < 3; i++) {
           const fx = px + i * 5 - 5, h = 8 + rand(x + i) * 7, col = [0xfff0d0, 0xf5c86a, 0xa9c4f0][Math.floor(rand(x * 2) * 3)];
           line(c, `M${fx},${py + 1} q${1 - i},${-h / 2} ${i - 1},${-h}`, dim(theme.grass, 0.1), 0.8);
-          for (let k = 0; k < 5; k++) { c.fillStyle = css(col, 0.95); c.fill(oval(fx + i - 1 + Math.cos(k * 1.257) * 1.6, py - h + Math.sin(k * 1.257) * 1.6, 1.15)); }
+          for (let k = 0; k < 5; k++) { c.fillStyle = css(col, 0.95); c.fill(oval(fx + i - 1 + Math.cos(k * 1.257) * 2, py - h + Math.sin(k * 1.257) * 2, 1.6)); }
           c.fillStyle = css(0xe8963c); c.fill(oval(fx + i - 1, py - h, 0.8));
         }
       } else if (r > 0.74) {
@@ -381,7 +388,6 @@ export function paintCrack(c: Ctx, w: number, h: number, theme: Theme, seed: num
 
 /** 建物や飾り */
 function decorate(c: Ctx, area: AreaDef, grid: Grid, theme: Theme, x0: number, x1: number) {
-  const g = new Pen(c);
   for (const r of area.rails) for (let x = Math.max(r.from, Math.floor(x0 / TILE) - 1); x <= Math.min(r.to, x1 / TILE + 1); x++) {
     // 線路は床の上を這うので、段差に合わせて描く
     const row = grid.cells.findIndex((_, y) => y > 9 && grid.cells[y][x] === SOLID && grid.cells[y - 1][x] !== SOLID);
@@ -396,8 +402,11 @@ function decorate(c: Ctx, area: AreaDef, grid: Grid, theme: Theme, x0: number, x
     if (x < x0 - 520 || x > x1 + 520) continue;
     const paint = NEW[d.kind];
     c.save();
-    if (paint) { c.translate(x, y); paint(c, d.tint, theme); }
-    else oldDecor(g, d, x, y, grid, theme);
+    c.translate(x, y);
+    // 天井までの高さ。坑道の支えに使う
+    let top = d.row - 1;
+    while (d.kind === 'beam' && top > 0 && grid.cells[top - 1][d.x] !== SOLID) top--;
+    paint(c, d.tint, theme, d.x, (d.row - top) * TILE);
     c.restore();
   }
 }
@@ -405,17 +414,17 @@ function decorate(c: Ctx, area: AreaDef, grid: Grid, theme: Theme, x0: number, x
 /** 窓の灯り */
 function pane(c: Ctx, x: number, y: number, w = 22, h = 25) {
   glow(c, x + w / 2, y + h / 2, 44, 0xffb858, 0.42);
-  shape(c, rrect(x - 3, y - 3, w + 6, h + 6, 2.4), 0x5d3f2c, { rim: 1 });
+  shape(c, rrect(x - 3, y - 3, w + 6, h + 6, 2.4), 0x6e4630, { rim: 1 });
   c.fillStyle = vertical(c, y, y + h, [0, '#ffeeb4'], [0.5, '#ffc968'], [1, '#e8923e']);
   c.fill(rrect(x, y, w, h, 1));
-  line(c, `M${x + w / 2},${y} v${h} M${x},${y + h * 0.45} h${w}`, 0x5d3f2c, 2);
+  line(c, `M${x + w / 2},${y} v${h} M${x},${y + h * 0.45} h${w}`, 0x6e4630, 2);
   c.fillStyle = 'rgba(255,255,255,.35)';
   c.fill(poly([x + 2, y + 2], [x + 8, y + 2], [x + 3, y + 10], [x + 2, y + 10]));
   shape(c, rrect(x - 5, y + h + 2, w + 10, 4, 1.4), 0x7c5538, { rim: 0.8 });
 }
 /** 漆喰の壁。むらと、石の土台をつける */
 function wall(c: Ctx, x: number, y: number, w: number, h: number, seed: number) {
-  shape(c, rrect(x, y, w, h, 1), 0xd9c4a0, { rim: 0, grad: [y - h * 0.2, y + h * 1.25] });
+  shape(c, rrect(x, y, w, h, 1), 0xf2e0bc, { rim: 0, grad: [y - h * 0.2, y + h * 1.25] });
   c.save();
   c.beginPath(); c.rect(x, y, w, h); c.clip();
   for (let i = 0; i < w / 9; i++) glow(c, x + rand(seed + i) * w, y + rand(seed + i * 3) * h, 13 + rand(i) * 15, i % 2 ? 0xfff2d8 : 0x9c7a5c, 0.2);
@@ -424,7 +433,7 @@ function wall(c: Ctx, x: number, y: number, w: number, h: number, seed: number) 
   for (let i = 0; i * 17 < w; i++) stone(c, x + i * 17 + 8, y + h - 5 - (i % 2) * 2, 19, 14, 0x84807c, seed + i);
   c.restore();
 }
-const beam = (c: Ctx, x: number, y: number, w: number, h: number, col = 0x74502f) => {
+const beam = (c: Ctx, x: number, y: number, w: number, h: number, col = 0x8f5f38) => {
   shape(c, rrect(x, y, w, h, 1.4), col, { rim: 1.3 });
   if (h > w) line(c, `M${x + w * 0.35},${y + 5} v${h - 12} M${x + w * 0.68},${y + 12} v${h - 22}`, dim(col, 0.4), 0.6, 0.6);
   else line(c, `M${x + 4},${y + h * 0.45} h${w - 10}`, dim(col, 0.4), 0.6, 0.6);
@@ -476,19 +485,110 @@ function pillar(c: Ctx, x: number, top: number, w: number, col: number) {
   for (let y = top + 24; y < -6; y += 26) line(c, `M${x + 1},${y} q${w / 2},2 ${w - 2},0`, dim(col, 0.5), 1, 0.75);
 }
 
-const NEW: Record<string, (c: Ctx, tint: number | undefined, theme: Theme) => void> = {
+const NEW: Record<string, (c: Ctx, tint: number | undefined, theme: Theme, seed: number, room: number) => void> = {
+  beam(c, _t, _theme, _seed, h) {
+    // 坑道を支える木組み
+    for (const [x, d] of [[-60, 1], [48, -1]]) { beam(c, x, -h, 13, h, 0x9a6a44); shape(c, `M${x + 6.5 + d * 6},${-h + 46} L${x + 6.5 + d * 34},${-h + 14} L${x + 6.5 + d * 46},${-h + 14} L${x + 6.5 + d * 6},${-h + 62}Z`, 0x86583a, { rim: 1.4 }); shape(c, rrect(x - 3, -10, 19, 10, 3), 0x8d90a4, { rim: 1.6 }); }
+    beam(c, -72, -h, 144, 16, 0xb07c50);
+    for (const x of [-54, 54]) { shape(c, rrect(x - 9, -h + 2, 18, 12, 2), 0x6c7488, { rim: 1.3 }); for (const k of [-4, 4]) { c.fillStyle = css(0xdfe6f0); c.fill(oval(x + k, -h + 8, 1.6)); } }
+  },
+  furnace(c) {
+    // 鋳造所の炉
+    const wall = 0x8a6258;
+    shape(c, rrect(-24, -304, 48, 116, 3), dim(wall, 0.1), { rim: 3, grad: [-304, -180] });
+    for (let i = 0; i < 6; i++) line(c, `M-23,${-296 + i * 18} H23 M${i % 2 ? -8 : 8},${-296 + i * 18} v18`, dim(wall, 0.45), 1.6, 0.6);
+    shape(c, 'M-72,0 L-72,-178 Q-70,-190 -56,-192 L56,-192 Q70,-190 72,-178 L72,0Z', wall, { rim: 4, ink: 1.4, grad: [-200, 20] });
+    for (let r = 0; r < 8; r++) for (let k = 0; k < 5; k++) { const x = -70 + k * 30 - (r % 2) * 14, y = -178 + r * 22; if (Math.hypot(x + 13, y + 72) > 56 && x > -72 && x + 26 < 72) { c.fillStyle = css(rand(r * 5 + k) > 0.5 ? lit(wall, 0.18) : dim(wall, 0.18), 0.55); c.fill(rrect(x, y, 26, 17, 4)); } }
+    shape(c, rrect(-84, -204, 168, 19, 5), 0xa87a68, { rim: 2.6, ink: 1.2 });
+    for (let i = 0; i < 9; i++) { const a = Math.PI * (1 + i / 8); stone(c, Math.cos(a) * 53, -58 + Math.sin(a) * 52, 24, 20, 0xb09a90, i); }
+    glow(c, 0, -60, 96, 0xff8a30, 0.6);
+    shape(c, 'M-46,-12 V-60 A46,46 0 0 1 46,-60 V-12Z', 0x4a1c18, { rim: 0, ink: 1.4 });
+    c.save(); c.clip(new Path2D('M-46,-12 V-60 A46,46 0 0 1 46,-60 V-12Z'));
+    for (const [k, col] of [[1, 0xf0602a], [0.74, 0xffa03c], [0.46, 0xfff0a8]] as const) for (const dx of [-24, 0, 24]) { const h = (dx ? 58 : 84) * k; c.fillStyle = css(col); c.fill(new Path2D(`M${dx - 25 * k},-8 Q${dx - 27 * k},${-10 - h * 0.5} ${dx - 3},${-10 - h} Q${dx + 6 * k},${-10 - h * 0.6} ${dx + 13 * k},${-10 - h * 0.74} Q${dx + 28 * k},${-10 - h * 0.3} ${dx + 24 * k},-8Z`)); }
+    c.restore();
+    for (let i = -2; i <= 2; i++) { line(c, `M${i * 17},-12 V${-104 + Math.abs(i) * 11}`, 0x2c1614, 5.4); line(c, `M${i * 17},-12 V${-104 + Math.abs(i) * 11}`, 0x6c7488, 3); }
+    shape(c, rrect(-54, -14, 108, 14, 4), 0x7a8294, { rim: 2 });
+  },
+  stairs(c, _t, theme) {
+    // 崖へ登る石段と、風よけの門
+    const st = mix(theme.stone, 0xb8bcc8, 0.6);
+    for (const x of [-52, 36]) { pillar(c, x, -128, 16, st); shape(c, rrect(x - 4, -12, 24, 12, 3), dim(st, 0.1), { rim: 1.8 }); shape(c, rrect(x - 3, -134, 22, 10, 3), lit(st, 0.1), { rim: 1.6 }); }
+    shape(c, 'M-70,-134 L-62,-150 Q0,-166 62,-150 L70,-134Z', 0x4f9a9c, { rim: 3, ink: 1.2, grad: [-160, -130] });
+    for (let i = -3; i <= 3; i++) line(c, `M${i * 17},${-157 + Math.abs(i) * 2.4} L${i * 19},-136`, dim(0x4f9a9c, 0.45), 1.5, 0.6);
+    for (let i = 0; i < 5; i++) shape(c, rrect(-46 + i * 9, -12 * (i + 1), 92 - i * 18, 13, 3), i % 2 ? st : lit(st, 0.12), { rim: 1.8, ink: 1 });
+    for (const [x, h] of [[-24, 40], [4, 34]]) shape(c, `M${x},-132 h24 v${h * 0.7} l-6,${h * 0.3} l-6,${-h * 0.2} l-7,${h * 0.24}Z`, 0xc93a34, { rim: 1.6 });
+  },
+  flag(c, tint) {
+    const col = tint ?? 0xe0604c;
+    shape(c, rrect(-7, -8, 14, 8, 2.4), 0x9aa0ac, { rim: 1.4 }); shape(c, rrect(-2.6, -108, 5.2, 104, 2), 0xa8784c, { rim: 1.2 });
+    shape(c, 'M-1,-105 C-18,-110 -34,-96 -58,-101 L-46,-88 L-60,-76 C-36,-72 -18,-84 -1,-78Z', col, { rim: 2.4, ink: 1.1 });
+    line(c, 'M-10,-103 Q-14,-92 -9,-82 M-30,-99 Q-34,-88 -29,-78', dim(col, 0.5), 1.4, 0.55); line(c, 'M-4,-102 C-18,-106 -34,-93 -50,-97', lit(col, 0.5), 1.6, 0.8);
+    shape(c, oval(0, -110, 4.4), 0xf0bd52, { rim: 1.1 });
+  },
+  pillar(c, _t, theme, seed) {
+    // 折れた石柱
+    const h = 90 + rand(seed) * 80, st = mix(theme.stone, 0xc2cbdc, 0.62);
+    shape(c, `M-16,-10 L-16,${-h} L-9,${-h - 9} L-4,${-h - 2} L4,${-h - 17} L11,${-h - 5} L16,${-h - 9} L16,-10Z`, st, { rim: 3, ink: 1.2, grad: [-h, 0] });
+    for (const x of [-9, -1, 7]) { c.fillStyle = css(dim(st, 0.34), 0.5); c.fill(rrect(x, -h + 10, 4, h - 28, 2)); c.fillStyle = css(lit(st, 0.5), 0.6); c.fill(rrect(x - 1.6, -h + 10, 1.4, h - 28, 0.7)); }
+    line(c, `M12,${-h * 0.62} l-7,8 l5,7 l-8,10`, dim(st, 0.55), 1.4, 0.8);
+    shape(c, rrect(-21, -20, 42, 11, 4), lit(st, 0.1), { rim: 2, ink: 1.1 }); shape(c, rrect(-25, -10, 50, 10, 3), st, { rim: 2, ink: 1.1 });
+    for (let i = 0; i < 5; i++) { c.fillStyle = css(i % 2 ? theme.tip : theme.grass); c.fill(oval(-20 + i * 6 + rand(seed + i) * 5, -20, 5, 2.4)); }
+    stone(c, 34, -5, 16, 11, st, seed);
+  },
+  arch(c, _t, theme) {
+    const st = mix(theme.stone, 0xc2cbdc, 0.62);
+    for (const x of [-67, 43]) {
+      pillar(c, x, -148, 24, st); c.fillStyle = css(lit(st, 0.5), 0.6); c.fill(rrect(x + 4, -140, 3, 124, 1.5));
+      shape(c, rrect(x - 5, -12, 34, 12, 3), dim(st, 0.06), { rim: 2, ink: 1.1 }); shape(c, rrect(x - 5, -156, 34, 12, 4), lit(st, 0.12), { rim: 2, ink: 1.1 });
+    }
+    shape(c, 'M-82,-154 L-76,-180 Q0,-196 76,-180 L82,-154 Q0,-164 -82,-154Z', st, { rim: 3.4, ink: 1.3, grad: [-196, -150] });
+    line(c, 'M-70,-176 Q0,-190 70,-176', lit(st, 0.55), 2, 0.8); for (const x of [-46, 46]) line(c, `M${x},${-184} v24`, dim(st, 0.5), 1.5, 0.6);
+    shape(c, oval(0, -170, 18), 0xe3b252, { rim: 2.2, ink: 1.2 }); shape(c, oval(0, -170, 13), 0x2f8f9a, { rim: 1.8, ink: 0.7 }); glow(c, 0, -170, 26, 0x8ff0e4, 0.4);
+    shape(c, 'M-2,-179 h4 q1,8 6,13 h-16 q5,-5 6,-13Z', 0xf6d98a, { rim: 0.8, ink: 0.6 });
+    for (let i = 0; i < 7; i++) { c.fillStyle = css(i % 2 ? theme.tip : theme.grass); c.fill(oval(-76 + i * 7 + rand(i) * 4, -180 - i * 1.4, 6, 3)); }
+    for (const [x, L] of [[-70, 34], [-60, 20], [66, 26]]) { line(c, `M${x},-160 q4,${L / 2} 0,${L}`, theme.grass, 2); for (let k = 1; k < 4; k++) { c.fillStyle = css(theme.tip); c.fill(oval(x + (k % 2 ? 3 : -2), -160 + (L * k) / 3, 3, 1.8, k % 2 ? 0.6 : -0.6)); } }
+  },
+  boat(c) {
+    // 岸につけた小舟と、灯り
+    beam(c, -52, -120, 7, 120, 0x9a6a44); beam(c, -54, -121, 32, 5, 0x9a6a44);
+    line(c, 'M-30,-116 v6', 0x3a2420, 1.6); lampBox(c, -30, -96, 60, 17, 14);
+    line(c, 'M4,-28 L40,-80', 0x2c1614, 7); line(c, 'M4,-28 L40,-80', 0xc08a54, 4.4); shape(c, 'M34,-74 L46,-96 L54,-92 L44,-68Z', 0xd8a468, { rim: 1.4 });
+    shape(c, 'M-48,-31 Q8,-20 66,-34 C62,-14 52,-1 42,1 L-28,1 C-38,-4 -46,-16 -48,-31Z', 0xb0703f, { rim: 3, ink: 1.3, grad: [-34, 4] });
+    line(c, 'M-43,-18 Q8,-8 60,-20 M-36,-8 Q8,0 52,-9', dim(0xb0703f, 0.5), 1.6, 0.7); line(c, 'M-47,-30 Q8,-19 65,-33', 0x2c1614, 6.4); line(c, 'M-47,-30 Q8,-19 65,-33', 0xe3b252, 4);
+  },
+  wagon(c) {
+    // 幌馬車
+    shape(c, 'M-56,-36 C-58,-80 -44,-102 -2,-102 C40,-102 54,-80 52,-36Z', 0xf6ead0, { rim: 4, ink: 1.4, grad: [-104, -30] });
+    for (const x of [-34, -2, 30]) line(c, `M${x},-38 C${x * 1.1 - 2},-70 ${x * 0.9 - 1},-90 ${x * 0.8},-100`, 0xcdb48c, 2.6, 0.8);
+    shape(c, 'M-16,-36 C-18,-66 -8,-76 -2,-76 C4,-76 14,-66 12,-36Z', 0x5a3a34, { rim: 1.6 });
+    shape(c, 'M-60,-40 C-40,-32 36,-32 56,-40 L55,-32 C34,-25 -38,-25 -59,-32Z', 0xc93a34, { rim: 1.5 });
+    shape(c, rrect(-60, -34, 116, 19, 4), 0xa8703f, { rim: 2.4, ink: 1.2 }); line(c, 'M-56,-25 H52', dim(0xa8703f, 0.5), 1.4, 0.7); for (const x of [-52, -2, 48]) { c.fillStyle = css(0xe3b252); c.fill(oval(x, -29, 2)); }
+    for (const x of [-34, 32]) {
+      const ring = oval(x, -17, 18); ring.addPath(oval(x, -17, 11.4));
+      for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 4 + 0.3; line(c, `M${x - Math.cos(a) * 14},${-17 - Math.sin(a) * 14} L${x + Math.cos(a) * 14},${-17 + Math.sin(a) * 14}`, 0x2c1614, 5); line(c, `M${x - Math.cos(a) * 14},${-17 - Math.sin(a) * 14} L${x + Math.cos(a) * 14},${-17 + Math.sin(a) * 14}`, 0xc08a54, 3); }
+      c.strokeStyle = css(0x2c1614); c.lineWidth = 8.4; c.stroke(oval(x, -17, 14.4)); c.strokeStyle = css(0xb87a48); c.lineWidth = 6; c.stroke(oval(x, -17, 14.4)); c.strokeStyle = css(0xf0cf9a, 0.8); c.lineWidth = 1.4; c.stroke(new Path2D(`M${x - 15.6},-20 A16,16 0 0 1 ${x + 3},-32.6`));
+      shape(c, oval(x, -17, 4.6), 0xe3b252, { rim: 1.2 });
+    }
+  },
+  nest(c) {
+    for (let i = 0; i < 34; i++) {
+      const x = -130 + rand(i) * 260, w = 70 + rand(i + 7) * 60, up = 5 + rand(i + 3) * 32 * (1 - Math.abs(x) / 260), tilt = (rand(i + 11) - 0.5) * 24, col = [0xb0824e, 0xd0a468, 0x966a40][i % 3];
+      line(c, `M${x - w / 2},${-up} Q${x},${-up + tilt * 0.8 - 5} ${x + w / 2},${-up + tilt * 0.5}`, 0x3a2018, 9); line(c, `M${x - w / 2},${-up} Q${x},${-up + tilt * 0.8 - 5} ${x + w / 2},${-up + tilt * 0.5}`, col, 6.4); line(c, `M${x - w / 2 + 3},${-up - 1.4} Q${x},${-up + tilt * 0.8 - 6.6} ${x + w / 2 - 3},${-up + tilt * 0.5 - 1.4}`, lit(col, 0.4), 1.4, 0.7);
+    }
+    for (const [x, a] of [[-84, -0.5], [20, 0.3], [92, 0.7]]) { c.save(); c.translate(x, -30); c.rotate(a); shape(c, 'M-20,0 C-10,-9 8,-9 20,0 C8,8 -10,8 -20,0Z', 0x5fb4e0, { rim: 1.8 }); line(c, 'M-22,0 H15', 0xf4f8f0, 1.4); c.restore(); }
+  },
   house(c, tint) {
     chimney(c, 38, -194, 19, 62);
     wall(c, -74, -97, 148, 97, tint ?? 3);
     beam(c, -76, -97, 9, 97); beam(c, 67, -97, 9, 97); beam(c, -74, -55, 148, 7); beam(c, -74, -98, 148, 7);
-    line(c, 'M-22,-90 L-22,-56 M22,-90 L22,-56', 0x74502f, 5);
+    line(c, 'M-22,-90 L-22,-56 M22,-90 L22,-56', 0x8f5f38, 5);
     pane(c, -56, -86, 21, 23); pane(c, 34, -86, 21, 23);
     roof(c, 94, 94, 76, tint ?? 0xb5614c);
     // 屋根裏の丸窓
-    shape(c, oval(0, -124, 11), 0x5d3f2c, { rim: 1.2 });
+    shape(c, oval(0, -124, 11), 0x6e4630, { rim: 1.2 });
     glow(c, 0, -124, 26, 0xffb858, 0.4);
     c.fillStyle = '#ffcf74'; c.fill(oval(0, -124, 7.6));
-    line(c, 'M0,-131 v14 M-7,-124 h14', 0x5d3f2c, 1.5);
+    line(c, 'M0,-131 v14 M-7,-124 h14', 0x6e4630, 1.5);
     door(c, -15, 30, 42);
     // 軒先の花と樽
     shape(c, rrect(-60, -56, 29, 6, 2), 0x7c5538, { rim: 0.9 });
@@ -520,7 +620,7 @@ const NEW: Record<string, (c: Ctx, tint: number | undefined, theme: Theme) => vo
     barrel(c, 128, 0);
   },
   lamp(c) {
-    shape(c, rrect(-3, -86, 6, 86, 1.6), 0x4f4244, { rim: 1.2 });
+    shape(c, rrect(-3, -86, 6, 86, 1.6), 0x5a5468, { rim: 1.2 });
     shape(c, rrect(-7, -8, 14, 8, 2), 0x5d5054, { rim: 1.2 });
     line(c, 'M-9,-78 Q0,-88 9,-78', 0x4f4244, 2.2);
     lampBox(c, 0, -97, 74);
@@ -558,7 +658,7 @@ const NEW: Record<string, (c: Ctx, tint: number | undefined, theme: Theme) => vo
   },
   trunk(c, _t, theme) {
     // 画面いっぱいの大樹の幹
-    const bark = 0x7a6248, h = 56 * TILE;
+    const bark = 0x9a744c, h = 56 * TILE;
     const p = new Path2D(`M-470,2 C-380,-40 -345,-130 -330,-260 L-330,${-h} L330,${-h} L330,-260 C345,-130 380,-40 470,2Z`);
     const g = c.createLinearGradient(-340, 0, 340, 0);
     g.addColorStop(0, css(dim(bark, 0.5))); g.addColorStop(0.28, css(lit(bark, 0.08))); g.addColorStop(0.55, css(bark)); g.addColorStop(1, css(dim(bark, 0.62)));
@@ -583,83 +683,18 @@ function barrel(c: Ctx, x: number, y: number) {
 }
 /** 葉のかたまり。上が明るく、下が影になる */
 export function foliage(c: Ctx, x: number, y: number, r: number, color: number, seed: number) {
-  const p = new Path2D(), n = 9;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + seed, q = r * (0.72 + rand(seed + i) * 0.4);
-    p.moveTo(x + Math.cos(a) * q * 0.6 + r * 0.42, y + Math.sin(a) * q * 0.42);
-    p.arc(x + Math.cos(a) * q * 0.6, y + Math.sin(a) * q * 0.42, r * 0.42, 0, Math.PI * 2);
-  }
-  p.addPath(oval(x, y, r * 0.8, r * 0.6));
-  c.fillStyle = vertical(c, y - r, y + r * 0.9, [0, css(lit(color, 0.24))], [0.45, css(color)], [1, css(dim(color, 0.4))]);
-  c.fill(p);
-}
-
-function oldDecor(g: Pen, d: AreaDef['decor'][number], x: number, y: number, grid: Grid, _theme: Theme) {
-  const box = (dx: number, dy: number, w: number, h: number, color: number) => {
-    g.fillStyle(INK).fillRect(x + dx - 1.4, y + dy - 1.4, w + 2.8, h + 2.8);
-    g.fillStyle(color).fillRect(x + dx, y + dy, w, h);
-    if (h > 14 && w > 8) { g.c.fillStyle = css(0xfff2d0, 0.22); g.c.fillRect(x + dx + 1, y + dy + 1, w - 2, 1.4); g.c.fillRect(x + dx + 1, y + dy + 1, 1.6, h - 2); g.c.fillStyle = css(0x181a34, 0.25); g.c.fillRect(x + dx + w - 3, y + dy + 1, 3, h - 2); }
+  const n = 8, lobe = (k: number, dx: number, dy: number, size: number) => {
+    const p = new Path2D();
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + seed, q = r * (0.78 + rand(seed + i) * 0.3) * k, lx = x + dx + Math.cos(a) * q * 0.62, ly = y + dy + Math.sin(a) * q * 0.44;
+      p.moveTo(lx + size, ly); p.arc(lx, ly, size, 0, Math.PI * 2);
+    }
+    p.addPath(oval(x + dx, y + dy, r * 0.78 * k, r * 0.58 * k));
+    return p;
   };
-  if (d.kind === 'beam') {
-    let top = d.row - 1;
-    while (top > 0 && grid.cells[top - 1][d.x] !== SOLID) top--;
-    const h = (d.row - top) * TILE;
-    g.fillStyle(INK).fillRect(x - 60, y - h, 12, h).fillRect(x + 48, y - h, 12, h).fillRect(x - 70, y - h, 140, 15);
-    g.fillStyle(0x6b5140).fillRect(x - 58, y - h, 8, h).fillRect(x + 50, y - h, 8, h).fillRect(x - 68, y - h, 136, 12);
-  } else if (d.kind === 'furnace') {
-    box(-70, -190, 140, 190, 0x4b3c3a);
-    box(-80, -200, 160, 16, 0x5d4a46);
-    g.fillStyle(INK).fillEllipse(x, y - 62, 96, 92).fillStyle(0xd9572c).fillEllipse(x, y - 60, 84, 78).fillStyle(0xffb04a).fillEllipse(x, y - 50, 58, 50).fillStyle(0xffe9a8).fillEllipse(x, y - 42, 30, 26);
-    for (let i = -3; i <= 3; i++) g.fillStyle(INK).fillRect(x + i * 14 - 2, y - 110, 4, 96);
-    box(-22, -300, 44, 100, 0x4b3c3a);
-  } else if (d.kind === 'stairs') {
-    // 崖へ登る石段と、風よけの門
-    for (let i = 0; i < 5; i++) box(-44 + i * 9, -12 * (i + 1), 88 - i * 18, 12, i % 2 ? 0x8b8f94 : 0x9ba0a4);
-    box(-50, -128, 13, 128, 0x7f868c);
-    box(37, -128, 13, 128, 0x7f868c);
-    box(-62, -142, 124, 16, 0x99a1a6);
-    g.fillStyle(0x3fa09a).fillTriangle(x - 34, y - 126, x - 6, y - 126, x - 24, y - 88).fillTriangle(x + 2, y - 126, x + 30, y - 126, x + 14, y - 92);
-  } else if (d.kind === 'flag') {
-    box(-2.5, -104, 5, 104, 0x7d6a56);
-    g.fillStyle(INK).fillPoints([{ x: x + 1, y: y - 106 }, { x: x - 58, y: y - 100 }, { x: x - 44, y: y - 90 }, { x: x - 60, y: y - 76 }, { x: x + 1, y: y - 74 }], true);
-    g.fillStyle(d.tint ?? 0xd9704a).fillPoints([{ x: x - 1, y: y - 103 }, { x: x - 52, y: y - 97 }, { x: x - 40, y: y - 90 }, { x: x - 53, y: y - 79 }, { x: x - 1, y: y - 77 }], true);
-  } else if (d.kind === 'pillar') {
-    // 折れた石柱
-    const h = 90 + rand(d.x) * 80;
-    box(-22, -12, 44, 12, 0x8494a0);
-    box(-15, -h, 30, h - 12, 0x71818f);
-    g.fillStyle(0x91a2ae).fillRect(x - 10, y - h + 4, 5, h - 18).fillRect(x + 3, y - h + 4, 4, h - 18);
-    g.fillStyle(INK).fillTriangle(x - 17, y - h + 3, x + 17, y - h + 3, x - 5, y - h - 17).fillStyle(0x71818f).fillTriangle(x - 12, y - h + 3, x + 11, y - h + 3, x - 5, y - h - 12);
-  } else if (d.kind === 'arch') {
-    box(-66, -150, 24, 150, 0x71818f);
-    box(42, -150, 24, 150, 0x71818f);
-    box(-78, -174, 156, 26, 0x8494a0);
-    g.fillStyle(0x9fb0bb).fillRect(x - 70, y - 170, 140, 5);
-    g.fillStyle(INK).fillCircle(x, y - 160, 17).fillStyle(0x5f9a9a).fillCircle(x, y - 160, 13).fillStyle(0x71818f).fillTriangle(x - 6, y - 154, x + 6, y - 154, x, y - 169);
-  } else if (d.kind === 'boat') {
-    // 岸につけた小舟と、灯り
-    box(-52, -120, 7, 120, 0x7d6a56);
-    g.fillStyle(0xffd872, 0.2).fillCircle(x - 32, y - 104, 34);
-    g.lineStyle(4, INK).lineBetween(x - 48, y - 118, x - 32, y - 118);
-    box(-40, -116, 16, 22, 0xffd872);
-    g.fillStyle(INK).fillPoints([{ x: x - 46, y: y - 30 }, { x: x + 62, y: y - 30 }, { x: x + 44, y: y + 1 }, { x: x - 30, y: y + 1 }], true);
-    g.fillStyle(0x9a6a44).fillPoints([{ x: x - 40, y: y - 26 }, { x: x + 56, y: y - 26 }, { x: x + 42, y: y - 3 }, { x: x - 28, y: y - 3 }], true);
-    g.fillStyle(0xc08a5a).fillRect(x - 39, y - 25, 94, 5);
-    g.lineStyle(7, INK).lineBetween(x + 6, y - 34, x + 40, y - 78).lineStyle(3.5, 0xc99746).lineBetween(x + 6, y - 34, x + 40, y - 78);
-  } else if (d.kind === 'wagon') {
-    // 幌馬車
-    box(-52, -34, 100, 18, 0x9a6a44);
-    g.fillStyle(INK).fillPoints([{ x: x - 52, y: y - 33 }, { x: x - 46, y: y - 82 }, { x: x - 22, y: y - 98 }, { x: x + 20, y: y - 98 }, { x: x + 42, y: y - 82 }, { x: x + 48, y: y - 33 }], true);
-    g.fillStyle(0xe6d8bc).fillPoints([{ x: x - 47, y: y - 37 }, { x: x - 42, y: y - 79 }, { x: x - 20, y: y - 93 }, { x: x + 18, y: y - 93 }, { x: x + 38, y: y - 79 }, { x: x + 43, y: y - 37 }], true);
-    for (const rx of [-22, 18]) g.fillStyle(0xc9b48e).fillRect(x + rx, y - 92, 4, 55);
-    for (const wx of [-32, 30]) {
-      g.fillStyle(INK).fillCircle(x + wx, y - 17, 18).fillStyle(0xc08a5a).fillCircle(x + wx, y - 17, 14).fillStyle(INK).fillCircle(x + wx, y - 17, 10).lineStyle(4, 0xc08a5a).lineBetween(x + wx - 11, y - 17, x + wx + 11, y - 17).lineBetween(x + wx, y - 28, x + wx, y - 6);
-    }
-  } else if (d.kind === 'nest') {
-    for (let i = 0; i < 26; i++) {
-      const dx = -130 + rand(i) * 260, w = 70 + rand(i + 7) * 60, up = 6 + rand(i + 3) * 34, tilt = (rand(i + 11) - 0.5) * 26;
-      g.lineStyle(9, INK).lineBetween(x + dx - w / 2, y - up, x + dx + w / 2, y - up + tilt);
-      g.lineStyle(5, i % 2 ? 0x8a6a4c : 0xa9845c).lineBetween(x + dx - w / 2, y - up, x + dx + w / 2, y - up + tilt);
-    }
-  }
+  c.fillStyle = vertical(c, y - r, y + r * 0.9, [0, css(dim(color, 0.08))], [1, css(dim(color, 0.36))]); c.fill(lobe(1, 0, 0, r * 0.4));
+  c.fillStyle = css(color); c.fill(lobe(0.8, -r * 0.07, -r * 0.14, r * 0.34));
+  c.fillStyle = css(lit(color, 0.26), 0.85); c.fill(lobe(0.46, -r * 0.2, -r * 0.34, r * 0.22));
+  c.strokeStyle = css(lit(color, 0.5), 0.6); c.lineWidth = Math.max(0.8, r * 0.05); c.lineCap = 'round';
+  for (let i = 0; i < 4; i++) { const a = x - r * 0.6 + rand(seed + i * 3) * r * 0.9, b = y - r * 0.6 + rand(seed + i * 5) * r * 0.5; c.beginPath(); c.arc(a, b, r * 0.12, Math.PI * 1.05, Math.PI * 1.8); c.stroke(); }
 }
