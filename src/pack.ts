@@ -3,7 +3,8 @@ import { AREAS, CRACKED, EMPTY, Grid, LEDGE, SOLID, THORN } from './areas';
 import { TILE, VIEW_H, VIEW_W } from './config';
 import type { Action, Controls } from './controls';
 import { ARMORS, WEAPONS, armorOf, weaponOf } from './gear';
-import { BLADE, HERO_TUNIC, LEN, SCARF, heroRig, heroTorso, sword } from './hero';
+import { chibiSword, chibiTorso, drawCape } from './chibi';
+import { BLADE, HERO_TUNIC, LEN, SCARF, heroRig } from './hero';
 import { type Ctx, css, dim, glow, halo, knee, line, lit, oval, rrect, shape, star, texture } from './paint';
 import { sound } from './sound';
 import { SPELL_NAMES, VOICE_TOTAL, freePoints, has, magicPower, maxHp, maxMp, playTime, save, state, swordPower, voices, xpToNext, type Spell } from './state';
@@ -274,9 +275,9 @@ export class Pack {
     });
     this.first = 0;
     line1(top + 8, '剣');
-    shelf('weapon', WEAPONS, gx, top + 54, (id) => (c) => { c.rotate(-0.785); c.scale(0.98, 0.98); c.translate(-17, 0); sword(c, BLADE[id]); });
+    shelf('weapon', WEAPONS, gx, top + 54, (id) => (c) => { c.rotate(-0.785); c.scale(0.98, 0.98); c.translate(-17, 0); chibiSword(c, BLADE[id]); });
     line1(top + 106, '服');
-    shelf('armor', ARMORS, gx, top + 152, (id) => (c) => { c.translate(0, 13); c.scale(1.6, 1.6); for (const k of [-1, 1]) { c.save(); c.scale(k, 1); shape(c, 'M3,-15 C9,-16 12,-11 13,-4 C11,-2 9,-2 7,-3 L5,-8Z', lit(HERO_TUNIC[id], k > 0 ? 0.1 : 0), { rim: 1.1 }); c.restore(); } heroTorso(c, HERO_TUNIC[id]); if (id === 'feather') shape(c, 'M-9,-15 C-14,-6 -14,2 -12,8 L-7,4 C-9,-3 -8,-10 -5,-15Z', 0xe8f4fa, { rim: 1 }); });
+    shelf('armor', ARMORS, gx, top + 152, (id) => (c) => { c.translate(0, 13); c.scale(1.6, 1.6); for (const k of [-1, 1]) { c.save(); c.scale(k, 1); shape(c, 'M3,-15 C9,-16 12,-11 13,-4 C11,-2 9,-2 7,-3 L5,-8Z', lit(HERO_TUNIC[id], k > 0 ? 0.1 : 0), { rim: 1.1 }); c.restore(); } chibiTorso(c, HERO_TUNIC[id]); if (id === 'feather') shape(c, 'M-9,-15 C-14,-6 -14,2 -12,8 L-7,4 C-9,-3 -8,-10 -5,-15Z', 0xe8f4fa, { rim: 1 }); });
 
     line1(top + 204, '道具');
     const spell = (id: Spell, own: boolean, note: string) => ({ id, own, name: SPELL_NAMES[id][0], note, use: () => { state.spell = id; save(); }, on: state.spell === id });
@@ -415,12 +416,10 @@ function pose(r: ReturnType<typeof heroRig>, cape: Phaser.GameObjects.Graphics, 
     r.bone(`thigh${n}`, k * 1.6, hy, j.x, j.y, LEN.thigh).put(`shin${n}`, j.x, j.y, (Math.atan2(fy - j.y, fx - j.x) * 180) / Math.PI - 90);
   }
   r.put('torso', 0, hy, 0).put('wrap', 0.4, hy - 15.4 - b, 0).put('back', 1.2, hy - 22.6 - b, 0).frame('head', t % 3700 < 120 ? 'shut' : 'head').put('head', 1.2, hy - 22.6 - b, 0);
-  const hx = armed ? 10 : 5.4, wy = armed ? hy - 5 - b * 0.5 : hy + 0.6, e = knee(2.2, hy - 12.6, hx, wy, LEN.upper, LEN.fore, -1);
-  r.bone('upper', 2.2, hy - 12.6, e.x, e.y, LEN.upper).bone('fore', e.x, e.y, hx, wy, LEN.fore).show('sword', armed).put('sword', hx, wy, -68 + b * 2);
-  const o = knee(-3, hy - 12.6, -7.4, hy - 1, LEN.upper, LEN.fore, -1);
-  r.bone('upperB', -3, hy - 12.6, o.x, o.y, LEN.upper).bone('foreB', o.x, o.y, -7.4, hy - 1, LEN.fore);
-  const c = cape.clear();
-  for (const [w, col, dy] of [[1, dim(SCARF, 0.65), 0], [0, SCARF, 0], [-1.6, lit(SCARF, 0.35), -0.9]] as const)
-    for (let i = 0; i < 15; i++) c.fillStyle(col).fillCircle(-3.5 - i * 1.15 + i * i * 0.035, hy - 14 + i * 0.35 + i * i * 0.075 + Math.sin(t / 300 - i * 0.45) * i * 0.11 + dy, Math.max(0.3, 3 + Math.sin(i / 4) * 0.8 - i * 0.05 + w));
+  const hx = armed ? 10 : 5.4, wy = armed ? hy - 5 - b * 0.5 : hy + 0.6, e = knee(-4, hy - 10.6, hx, wy, LEN.upper, LEN.fore, -1);
+  r.bone('upper', -4, hy - 10.6, e.x, e.y, LEN.upper).bone('fore', e.x, e.y, hx, wy, LEN.fore).show('sword', armed).put('sword', hx, wy, -68 + b * 2);
+  const o = knee(4, hy - 11, 7.4, hy - 1, LEN.upper, LEN.fore, -1);
+  r.bone('upperB', 4, hy - 11, o.x, o.y, LEN.upper).bone('foreB', o.x, o.y, 7.4, hy - 1, LEN.fore);
+  drawCape(cape.clear(), Array.from({ length: 8 }, (_, i) => ({ x: -4 - i * 1.7 - Math.sin(t / 420 - i * 0.6) * i * 0.18, y: hy - 13 + i * 3 })), SCARF, t);
   if (armed) star(cape, 21, hy - 34, 1.6 + Math.sin(t / 300) * 1.4);
 }

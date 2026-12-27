@@ -46,15 +46,16 @@ interface ShapeStyle {
   /** 縁の光と影の幅 */ rim?: number;
   /** 線の太さ。0 で線なし */ ink?: number;
   light?: number; dark?: number;
+  /** 線の色 */ edge?: number;
   /** 上から下への色の変化をつける範囲 */ grad?: [number, number];
 }
 /** 陰影と細い色線のついた形を1つ描く。光は左上から当たる */
 export function shape(c: Ctx, d: string | Path2D, color: number, o: ShapeStyle = {}) {
-  const { rim = 1.4, ink = 0.9, light = 0.5, dark = 0.42, grad } = o;
+  const { rim = 1.4, ink = 0.9, light = 0.5, dark = 0.42, grad, edge = mix(dim(color, 0.62), INK, 0.45) } = o;
   const p = typeof d === 'string' ? new Path2D(d) : d;
   c.save();
   c.lineJoin = c.lineCap = 'round';
-  if (ink) { c.strokeStyle = css(mix(dim(color, 0.62), INK, 0.45)); c.lineWidth = ink * 2; c.stroke(p); }
+  if (ink) { c.strokeStyle = css(edge); c.lineWidth = ink * 2; c.stroke(p); }
   c.fillStyle = grad ? vertical(c, grad[0], grad[1], [0, css(lit(color, 0.14))], [0.45, css(color)], [1, css(dim(color, 0.34))]) : css(color);
   c.fill(p);
   c.clip(p);

@@ -2,9 +2,10 @@ import Phaser from 'phaser';
 import type { Grid } from './areas';
 import { MIRROR } from './config';
 import { type Blow, Enemy, type Target } from './enemy';
+import { drawCape } from './chibi';
 import { LEN, SHADE_SCARF, shadeRig } from './hero';
 import { hasFloor } from './level';
-import { dim, halo, knee, lit, slash, star } from './paint';
+import { halo, knee, slash, star } from './paint';
 import { sound } from './sound';
 
 /** 鏡の影。左右あべこべに動き、剣を受け止めて斬り返す。振り終わりが隙 */
@@ -81,14 +82,13 @@ export class Mirror extends Enemy {
     const neck = on(0.4, -15.4), hd = on(1.4, -22.6), nod = tired ? 14 : lean * 0.35;
     r.put('torso', 0, hy, lean).put('wrap', neck.x, neck.y, lean * 0.6).put('back', hd.x, hd.y, nod).frame('head', tired ? 'hurt' : clock % 3100 < 110 ? 'shut' : 'head').put('head', hd.x, hd.y, nod);
     const angle = mode === 'ready' ? -2.2 : mode === 'slash' ? 0.2 : tired ? 1.1 : -0.35 + Math.sin(clock / 480) * 0.04;
-    const s1 = on(2.2, -12.6), s2 = on(-3, -12.6), hx = 7.6 + Math.cos(angle) * 6 + (mode === 'slash' ? 5 : 0), wy = -23 + low - bob + Math.sin(angle) * 6;
+    const s1 = on(-4, -10.6), s2 = on(4, -11), hx = 7.6 + Math.cos(angle) * 6 + (mode === 'slash' ? 5 : 0), wy = -23 + low - bob + Math.sin(angle) * 6;
     const e = knee(s1.x, s1.y, hx, wy, LEN.upper, LEN.fore, -1);
     r.bone('upper', s1.x, s1.y, e.x, e.y, LEN.upper).bone('fore', e.x, e.y, hx, wy, LEN.fore).put('sword', hx, wy, Phaser.Math.RadToDeg(angle));
     const ox = run ? 4 - Math.sin(beat) * 5 : -8, oy = -20 + low, o = knee(s2.x, s2.y, ox, oy, LEN.upper, LEN.fore, -1);
     r.bone('upperB', s2.x, s2.y, o.x, o.y, LEN.upper).bone('foreB', o.x, o.y, ox, oy, LEN.fore);
-    // 青いマフラー
-    const c = this.cape.clear(), at = Array.from({ length: 9 }, (_, i) => ({ x: neck.x - 4 - i * 2.9, y: neck.y + 1 + i * (run ? 0.6 : 1.7) + Math.sin(clock / 130 - i * 0.7) * i * 0.42 }));
-    for (const [w, col, dy] of [[1.4, dim(SHADE_SCARF, 0.65), 0], [0, SHADE_SCARF, 0], [-1.5, lit(SHADE_SCARF, 0.4), -0.9]] as const) at.forEach((p, i) => c.fillStyle(col).fillCircle(p.x, p.y + dy, Math.max(0.4, 3.3 + Math.sin(i / 3) * 0.8 - i * 0.22 + w)));
+    // 青いマント
+    drawCape(this.cape.clear(), Array.from({ length: 8 }, (_, i) => ({ x: neck.x - 4 - i * (run ? 3 : 1.7), y: neck.y + 2 + i * (run ? 1.3 : 3) + Math.sin(clock / 130 - i * 0.7) * i * 0.3 })), SHADE_SCARF, clock);
     if (mode === 'ready') halo(g, hx + Math.cos(angle) * 38, wy + Math.sin(angle) * 38, 14 + Math.sin(clock / 26) * 4, 0xff7a4a, 0.85);
     if (mode === 'slash') slash(g, 6, -24, 52, -1.8, 0.4, 0xa9e0ff);
     // 鏡のふちのような光と、流れるつや

@@ -1,9 +1,10 @@
 import type Phaser from 'phaser';
 import fontUrl from './assets/kaisei.woff2';
 import { RENDER_SCALE } from './config';
-import { HERO, SCARF, heroTorso } from './hero';
+import { chibiBack, chibiHead, chibiTorso, chibiWrap } from './chibi';
+import { HERO, HERO_TUNIC, SCARF } from './hero';
 import { type Ctx, INK, css, dim, glow, line, lit, oval, rrect, shape, texture, vertical } from './paint';
-import { hairBack, head, portrait } from './people';
+import { portrait } from './people';
 import { LOOKS } from './story';
 
 export { INK };
@@ -162,11 +163,11 @@ export function faceKey(scene: Phaser.Scene, name: string) {
     c.translate(S * 0.46, S * 0.5);
     if (name === 'ノノ') { c.translate(4, 4); c.scale(4.2, 4.2); spirit(c); }
     else if (name === 'トワ') {
-      c.scale(3.5, 3.5);
-      hairBack(c, HERO);
-      c.save(); c.translate(-0.6, 23.4); c.scale(1.12, 1); heroTorso(c, 0x2f8f8c); c.restore();
-      shape(c, 'M-9.4,7.4 C-6,4.4 6,4.4 9,7.4 C10.4,10.4 8,13.6 3,14.4 C-3,15 -9,13.6 -10,11Z', SCARF, { rim: 1.4, ink: 0.6 });
-      head(c, HERO);
+      c.translate(0, 8); c.scale(3, 3);
+      chibiBack(c, HERO);
+      c.save(); c.translate(-0.6, 23.4); c.scale(1.12, 1); chibiTorso(c, HERO_TUNIC.cloth); c.restore();
+      c.save(); c.translate(-0.4, 9.2); chibiWrap(c, SCARF); c.restore();
+      chibiHead(c, HERO);
     } else { const k = look.small ? 3.9 : look.beard ? 3.1 : 3.4; c.scale(k, k); if (look.hood) c.translate(2, 0); if (look.beard) c.translate(0, -3); portrait(c, look); }
     c.restore();
     c.strokeStyle = '#0a0e1c'; c.lineWidth = 5; c.stroke(frame);

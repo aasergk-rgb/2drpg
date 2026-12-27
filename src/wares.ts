@@ -1,5 +1,6 @@
 import { type Ctx, css, dim, glow, line, oval, rand, rrect, shape } from './paint';
-import { sword } from './hero';
+import { chibiSword } from './chibi';
+import { BLADE } from './hero';
 
 /** 立て札。原点は板の中心 */
 export function signboard(c: Ctx, w: number, h: number) {
@@ -31,7 +32,7 @@ export function lectern(c: Ctx) {
 export function altar(c: Ctx) {
   c.translate(30, 80);
   shape(c, rrect(-22, -7, 44, 8, 2), 0x807a78, { rim: 1.8 });
-  c.save(); c.translate(0, -56); c.rotate(Math.PI / 2); c.scale(1.06, 1.06); sword(c, 0xf3d484); c.restore();
+  c.save(); c.translate(0, -56); c.rotate(Math.PI / 2); c.scale(1.06, 1.06); chibiSword(c, BLADE.tongue); c.restore();
   shape(c, 'M-17,-16 C-10,-19 -5,-14 0,-16 C6,-19 11,-14 17,-16 L18,-6 L-18,-6Z', 0x928b88, { rim: 2 });
   glow(c, 0, -16, 13, 0xffd070, 0.7, 5);
 }

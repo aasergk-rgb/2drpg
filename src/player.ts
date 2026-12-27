@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { AIR_SWING, BOOTS, CART, CHAIN, COMBO, ECHO, PLAYER, QUAKE, SILENCE, SWIM, type Swing } from './config';
 import type { Action, Controls } from './controls';
 import { armorOf } from './gear';
+import { drawCape } from './chibi';
 import { LEN, SCARF, heroRig } from './hero';
-import { type Rig, dim, knee, lit } from './paint';
+import { type Rig, knee } from './paint';
 import { sound } from './sound';
 import { has, maxMp, state } from './state';
 
@@ -432,11 +433,11 @@ export class Player {
       rig.bone(upper, sx, sy, e.x, e.y, LEN.upper).bone(fore, e.x, e.y, tx, ty, LEN.fore);
     };
     const free = running ? { x: lean - 2 + swing * 10, y: neck + 13.5 - Math.abs(swing) * 2 }
-      : this.attack ? { x: lean - 11, y: neck + 9 } : !this.grounded ? { x: lean - 11, y: neck + 5 } : { x: lean - 5.5, y: neck + 16.6 };
-    arm('upperB', 'foreB', lean - 3.6, neck + 3.6, free.x, free.y);
+      : this.attack ? { x: lean - 11, y: neck + 9 } : !this.grounded ? { x: lean - 11, y: neck + 5 } : { x: lean + 7.5, y: neck + 15.4 };
+    arm('upperB', 'foreB', lean + 3.8, neck + 4, free.x, free.y);
     const shoulder = { x: lean - 1, y: neck + 4 }, rad = Phaser.Math.DegToRad(pose.angle);
     const hand = { x: shoulder.x + Math.cos(rad) * pose.arm, y: shoulder.y + Math.sin(rad) * pose.arm };
-    arm('upper', 'fore', shoulder.x, shoulder.y, hand.x, hand.y);
+    arm('upper', 'fore', shoulder.x - 3.8, shoulder.y + 1, hand.x, hand.y);
     rig.show('sword', has('sword')).put('sword', hand.x, hand.y, pose.blade);
     this.drawTrail(shoulder);
   }
@@ -487,41 +488,25 @@ export class Player {
     ]) g.fillStyle(color, alpha * fade).fillPoints(crescent(thick, from, r), true);
   }
 
-  /** 首元に遅れてついてくる布。ワールド座標で揺らし、描くときに戻す */
+  /** 肩から遅れてついてくるマント。ワールド座標で揺らし、描くときに戻す */
   private drawScarf(lean: number, neck: number) {
-    const N = 11, gap = 4.1;
-    const ax = this.x + (lean - 5) * this.facing, ay = this.feet + neck;
+    const N = 8, gap = 3.5;
+    const ax = this.x + (lean - 4) * this.facing, ay = this.feet + neck + 2;
     if (!this.scarf.length) this.scarf = Array.from({ length: N }, (_, i) => ({ x: ax - this.facing * i * 3, y: ay + i * 2 }));
     this.scarf[0] = { x: ax, y: ay };
     for (let i = 1; i < N; i++) {
       const p = this.scarf[i], q = this.scarf[i - 1];
-      p.x -= this.facing * 0.75;
-      p.y += 0.45 + Math.sin(this.clock / 150 - i * 0.75) * 0.75;
-      const d = Math.hypot(p.x - q.x, p.y - q.y) || 1, k = Math.min(1, gap / d);
-      p.x = q.x + (p.x - q.x) * k;
-      p.y = q.y + (p.y - q.y) * k;
-    }
-    const pts = this.scarf.map((p) => ({ x: (p.x - this.x) * this.facing, y: p.y - this.feet }));
-    const g = this.cape.clear();
-    // 帯の両側の線を作る。from と to は、幅の中での位置(-1〜1)
-    const ribbon = (from: number, to: number, drop: number, last: number, color: number, alpha = 1) => {
-      const a: { x: number; y: number }[] = [], b: { x: number; y: number }[] = [];
-      for (let i = 0; i <= last; i++) {
-        const p = pts[i], q = pts[Math.min(last, i + 1)], o = pts[Math.max(0, i - 1)];
-        const dx = q.x - o.x, dy = q.y - o.y, d = Math.hypot(dx, dy) || 1;
-        const u = i / last, w = (2.4 + Math.sin(u * Math.PI * 0.75) * 2.3) * (u > 0.8 ? 1 - (u - 0.8) * 3.2 : 1), t = (drop * i) / last;
-        const y = p.y + t + Math.sin(i * 0.9 + drop) * t * 0.12;
-        a.push({ x: p.x - (dy / d) * w * from, y: y + (dx / d) * w * from });
-        b.push({ x: p.x - (dy / d) * w * to, y: y + (dx / d) * w * to });
+      p.x -= this.facing * (0.42 + Math.sin(this.clock / 700) * 0.14);
+      p.y += 0.8 + Math.sin(this.clock / 190 - i * 0.75) * 0.35;
+      let a = Math.atan2(p.y - q.y, p.x - q.x);
+      if (i > 1) {
+        // 布が折れて見えないよう、ひとつ手前からの曲がりを抑える
+        const r = this.scarf[i - 2], from = Math.atan2(q.y - r.y, q.x - r.x);
+        a = from + Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(a - from), -0.36, 0.36);
       }
-      g.fillStyle(color, alpha).fillPoints([...a, ...b.reverse()], true);
-    };
-    const edge = dim(SCARF, 0.72);
-    ribbon(-1.3, 1.3, 9, N - 3, edge);
-    ribbon(-1, 1, 9, N - 3, dim(SCARF, 0.38));
-    ribbon(-1.28, 1.28, 0, N - 1, edge);
-    ribbon(-1, 1, 0, N - 1, SCARF);
-    ribbon(-1, -0.15, 0, N - 1, dim(SCARF, 0.28));
-    ribbon(0.45, 0.95, 0, N - 2, lit(SCARF, 0.38), 0.9);
+      p.x = q.x + Math.cos(a) * gap;
+      p.y = q.y + Math.sin(a) * gap;
+    }
+    drawCape(this.cape.clear(), this.scarf.map((p) => ({ x: (p.x - this.x) * this.facing, y: p.y - this.feet })), SCARF, this.clock);
   }
 }
